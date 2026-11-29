@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { IconOk, IconAlert, jumpTo } from '../lib/ui.jsx';
 import { fmtDay, fmtDayLong, diffDays } from '../model/calendar.js';
 import { fmtInt } from '../model/format.js';
+import { Q } from '../model/config.js';
 
 // Reference columns: read once, then on demand. They are set quieter than the
 // stories above them: no headline type, no boxes, smaller text.
@@ -21,12 +22,15 @@ const IDEAS = [
   ['Control limits, not traffic lights', 'Every day is judged against the range the model expected the day before.', 'Daily calls', 'vol-h'],
   ['A forecast only as a band', 'The bars after the line are forecast ranges; no line is drawn to second-guess.', 'Daily calls', 'vol-h'],
   ['A sentence the chart visibly supports', 'Machine-written from numbers computed in code, checked by code, labelled and logged.', 'How the statements are written', 'audit-h'],
-  ['Test whether it changes decisions', 'Hide the statements and use invented scenarios for a read–judge–decide test.', 'Test it before you trust it', 'test-h'],
+  ['The ordinary dashboard, for comparison', 'The same data as a tile and a traffic light, and what each would have flagged.', 'The comparison', 'contrast-h'],
+  ['How often it would have said “act”', 'The four rules replayed over the past, from forecasts that had no later data.', 'How often would it have fired?', 'history-h'],
+  ['Test whether it changes decisions', 'Machine-written, rule-based or no statements, and invented scenarios, for a read–judge–decide test.', 'Test it before you trust it', 'test-h'],
   ['A model you can check', 'The Bayesian model is fitted again in your browser and compared with the published forecast.', 'Is the forecast any good?', 'model-h'],
+  ['A metric that should not get a dashboard', 'Monthly attrition on invented data: tiles against control limits, and the tests it fails.', 'The HR example', null, 'attrition'],
 ];
 
 /** The story behind the board, for visitors: why it exists and where each idea shows up. */
-export function IdeaInBrief({ live }) {
+export function IdeaInBrief({ live, setView }) {
   return (
     <section className="idea" aria-labelledby="idea-h">
       <div className="idea-story">
@@ -64,11 +68,11 @@ export function IdeaInBrief({ live }) {
       <div className="idea-map">
         <p className="kicker">Where each idea shows up</p>
         <ul>
-          {IDEAS.map(([idea, how, where, id]) => (
+          {IDEAS.map(([idea, how, where, id, view]) => (
             <li key={idea}>
               <span className="i-name">{idea}</span>
               <span className="i-how">{how}</span>
-              <button className="btn link" type="button" onClick={() => jumpTo(id)}>{where} ↓</button>
+              <button className="btn link" type="button" onClick={() => (view ? setView(view) : jumpTo(id))}>{where} {view ? '→' : '↓'}</button>
             </li>
           ))}
         </ul>
@@ -77,7 +81,7 @@ export function IdeaInBrief({ live }) {
   );
 }
 
-export function RoutineCard({ routine }) {
+export function RoutineCard({ routine, hs }) {
   return (
     <section className="ref" aria-labelledby="routine-h">
       <h2 id="routine-h">The routine around this board</h2>
@@ -86,6 +90,8 @@ export function RoutineCard({ routine }) {
         <dt>Meeting</dt><dd>{routine.meeting}</dd>
         <dt>Owner</dt><dd>{routine.owner}</dd>
         <dt>Quiet day</dt><dd>{routine.quiet}</dd>
+        {hs && <><dt>This edition</dt><dd>Published {hs.time} New York time, {hs.late ? 'after' : 'before'} the {hs.huddle} huddle.</dd></>}
+        <dt>Refresh</dt><dd>Four scheduled attempts a day, from 06:17 UTC (01:17 New York in winter); a run that finds nothing newer than what is published stops. GitHub can start a scheduled run hours late, so the page says when each edition was published.</dd>
       </dl>
       <ol className="routine">
         {routine.rules.map((r) => (
@@ -106,6 +112,7 @@ const CHECKS = [
   'The verdict phrase matches the rule outcome (within, above or below the expected range).',
   'The chart headlines name the day, the count and the range that the chart shows.',
   '“No action needed” must be followed by its evidence: the latest day’s calls and the highest shortfall risk, each with its day.',
+  '“Action needed” must say what fired, with its key figure, and who responds; a flagged topic must come with its calls and expected range.',
   'Each result is stated once: no “none are outside; all are within”.',
   'No causes, no trend words, and no advice beyond a rule’s defined response.',
   'Word limits are respected; one retry, then a rule-based sentence is published instead.',
@@ -118,6 +125,7 @@ export function AuditCard({ narrative, facts, base, id }) {
       <h2 id="audit-h">How the statements are written</h2>
       <p className="lede">
         A language model writes the sentences; it does no analysis. The statistical model and the rules, in code, decide what is unusual.
+        Every sentence also exists as a rule-based version for the same facts, so the two can be compared: choose “Rule-based, same facts” under Statements.
       </p>
       <dl className="kv">
         <dt>Written by</dt>
@@ -183,6 +191,12 @@ export function ModelCard({ board, fit, fitCfg, setFitCfg, verification, default
           <div className="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((fit.fraction || 0) * 100)}><i style={{ width: `${Math.round((fit.fraction || 0) * 100)}%` }} /></div>
         </>
       )}
+      {board.model.samplerTries && board.model.samplerTries.length > 1 && (
+        <p className="small">The first fit of this edition missed its own convergence check, so the pipeline fitted again with a longer sampler ({board.model.samplerTries.length} fits). Your browser repeats the one that passed.</p>
+      )}
+      {board.model.ledgerQuality && board.model.ledgerQuality.unconverged > 0 && (
+        <p className="small">{board.model.ledgerQuality.unconverged} of the {fmtInt(board.model.ledgerQuality.fits)} as-of fits behind the control limits did not converge. Limits from them are not used: that day or week is shown without a range and is not judged.</p>
+      )}
       {fit.status === 'error' && <p className="lede">The model could not be fitted here: {fit.message} The board shows the published numbers.</p>}
       {fit.status === 'done' && res && (
         <ul className="checks">
@@ -241,7 +255,7 @@ export function ModelCard({ board, fit, fitCfg, setFitCfg, verification, default
   );
 }
 
-export function Notes({ board, base, scenarios, setView, showStatements, setShowStatements }) {
+export function Notes({ board, base, scenarios, setView, stmt, setStmt }) {
   const s = board.source;
   const live = board.mode === 'live';
   return (
@@ -262,10 +276,10 @@ export function Notes({ board, base, scenarios, setView, showStatements, setShow
             </ul>
           )}
           <ul className="plain">
-            <li><b>Expected range.</b> Where 99.7% of ordinary days should fall according to the model, given data up to the day before: the equivalent of three-sigma control limits. An ordinary day lands outside about once a year.</li>
+            <li><b>Expected range.</b> Where 99.7% of ordinary days should fall according to the model, given data up to the day before: the equivalent of three-sigma control limits. An ordinary day lands outside about once in 370 days. Days that are not ordinary (holidays and their eves, an election, weather) are what the rule exists to catch, so the rate at which it has actually fired is higher: see “How often would it have fired?”.</li>
             <li><b>Middle half.</b> The central 50% of that range. No forecast line is drawn: the forecast is a range.</li>
-            <li><b>Topics.</b> The {board.topics.length} highest-volume call topics of the last 13 weeks that are answered every day of the week (at least 20 calls on a quiet day). Their 7-day totals are judged against the range expected a week earlier.</li>
-            <li><b>Staffing.</b> One pooled queue, sized by Erlang C for the busiest hour of the day ({(board.staffing.peakShare.weekday * 100).toFixed(1)}% of a weekday’s calls). Rosters are fixed {board.staffing.assumptions.lockDays} days ahead at the 90th percentile of the forecast made then. Handle time, service level, shrinkage and the 25% action threshold are assumptions, not NYC 311’s figures.</li>
+            <li><b>Topics.</b> The {board.topics.length} highest-volume call topics of the last 13 weeks that are answered every day of the week (at least 20 calls on a quiet day). Their 7-day totals are judged against the range expected a week earlier. Because {board.topics.length} topics are checked every day, each topic’s limits are widened so that the whole panel, not each topic, has the 0.27% chance of a false flag that a single series has; judged one by one, chance alone would flag a topic on about 1 day in 16. The model has no seasonal term, so topics with a season (heating complaints from autumn) can still fire when the season starts.</li>
+            <li><b>Staffing.</b> One pooled queue, sized by Erlang C for the busiest hour of the day ({(board.staffing.peakShare.weekday * 100).toFixed(1)}% of a weekday’s calls). Rosters are fixed {board.staffing.assumptions.lockDays} days ahead at the 90th percentile of the forecast made then: a stand-in for a real roster, which you can replace with your own below the chart. Handle time, service level, shrinkage and the 25% action threshold are assumptions, not NYC 311’s figures.</li>
             <li><b>Not causes.</b> The board says when a number is outside its expected range. It does not say why.</li>
           </ul>
         </section>
@@ -279,14 +293,17 @@ export function Notes({ board, base, scenarios, setView, showStatements, setShow
           </ol>
           <p style={{ marginTop: 8 }}>
             Before: what were you doing when you reached for it? After: what do you do next? Silence at “decide” is the finding.
-            Run it once with the written statements and once without{' '}
-            (<button className="btn link" type="button" onClick={() => setShowStatements(!showStatements)}>{showStatements ? 'hide the statements' : 'show the statements'}</button>),
-            and use invented data so nobody argues about the numbers:
+            Run it with different people on each version, so nobody has seen the answer: the{' '}
+            <button className="btn link" type="button" onClick={() => setStmt('written')}>published statements</button>, the{' '}
+            <button className="btn link" type="button" onClick={() => setStmt('rules')}>rule-based sentences for the same facts</button> (if the two give the same answers, the language model adds nothing), and{' '}
+            <button className="btn link" type="button" onClick={() => setStmt('off')}>no statements</button> (the rule list and charts only).
+            Use invented data so nobody argues about the numbers:
           </p>
           <ul className="plain">
             {scenarios.map((sc) => (
               <li key={sc.id}><button className="btn link" type="button" onClick={() => setView(sc.id)}>{sc.title.charAt(0).toUpperCase() + sc.title.slice(1)}</button> — {sc.summary}</li>
             ))}
+            <li><button className="btn link" type="button" onClick={() => setView('attrition')}>Monthly attrition</button> — an HR metric that fails the tests: tiles and traffic lights against control limits.</li>
             {!live && <li><button className="btn link" type="button" onClick={() => setView('live')}>Back to live data</button></li>}
           </ul>
         </section>
@@ -297,5 +314,69 @@ export function Notes({ board, base, scenarios, setView, showStatements, setShow
         {' '}· set in Newsreader and Public Sans
       </p>
     </>
+  );
+}
+
+
+const shareOf = (a, n) => (n ? `${((100 * a) / n).toFixed(a / n < 0.1 ? 1 : 0)}%` : '—');
+
+const HISTORY_ROWS = [
+  ['staffing', 'Roster against the forecast', 'Rebuilt from the stand-in roster and the forecasts held at the time.'],
+  ['day', 'Latest day against its expected range', 'About 1 day in 370 is expected for an ordinary day.'],
+  ['week', 'Last 7 days against their expected range', 'Overlapping weeks, so one event counts on several days.'],
+  ['topics', 'Call topics against their expected ranges', 'Any of the topics; limits widened for the whole panel.'],
+];
+
+/** The base rate: how often would each rule, and the board as a whole, have said "act"? */
+export function HistoryCard({ history: h }) {
+  const R = h.rules;
+  const day = R.day;
+  return (
+    <section className="history" aria-labelledby="history-h">
+      <p className="kicker">Reference · how often would it have fired?</p>
+      <h2 id="history-h">
+        Replayed over the last {h.any.tested} days, the board would have said “Action needed” on {h.any.fired} of them, in {h.any.episodes} {h.any.episodes === 1 ? 'stretch' : 'stretches'}.
+        {' '}On the other {h.any.tested - h.any.fired} it would have been quiet.
+      </h2>
+      <p className="byline">Counted by code from the forecast ledger; no language model.</p>
+      <p className="lede" style={{ marginTop: 8, maxWidth: '60em' }}>
+        A display that says “No action needed” today is only believable if the reader can see how often it says the opposite. Each past day is judged exactly as the
+        live board judges today: with limits from a forecast that had no data from that day or later, on a board published {h.lag} days after its data.
+      </p>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="data">
+          <thead>
+            <tr><th>Rule</th><th>Days checked</th><th>Days fired</th><th>Share</th><th>Stretches</th><th className="txt">Reading</th></tr>
+          </thead>
+          <tbody>
+            {HISTORY_ROWS.map(([id, name, note]) => (
+              <tr key={id}>
+                <td>{name}</td><td>{R[id].tested}</td><td>{R[id].fired}</td><td>{shareOf(R[id].fired, R[id].tested)}</td><td>{R[id].episodes}</td><td className="txt">{note}</td>
+              </tr>
+            ))}
+            <tr>
+              <td><b>Any rule</b></td><td>{h.any.tested}</td><td>{h.any.fired}</td><td>{shareOf(h.any.fired, h.any.tested)}</td><td>{h.any.episodes}</td>
+              <td className="txt">Days on which all four rules could be judged.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul className="plain notes">
+        <li>
+          The day rule fired on {day.fired} of {day.tested} days ({shareOf(day.fired, day.tested)}). If every day were ordinary it would fire on about 0.3%.
+          The excess is days that are not ordinary, which is what the rule is for, but a rate far above that would mean the limits are too narrow. Read the
+          fired days with the calendar in hand{day.dates.length ? `: ${day.dates.slice(-8).map(fmtDay).join(', ')}` : ''}.
+        </li>
+        <li>
+          The topic rule checks {h.topicFlags.windows && R.topics.tested ? Math.round(h.topicFlags.windows / R.topics.tested) : '24'} topics every day. {h.topicFlags.flagged} of {fmtInt(h.topicFlags.windows)} topic-weeks
+          fell outside their widened limits ({shareOf(h.topicFlags.flagged, h.topicFlags.windows)}; a single series would be 0.27%). Without the widening, chance alone would flag a topic on
+          about 1 day in 16.
+        </li>
+        <li>
+          The staffing rule is replayed with today’s assumptions and today’s intraday profile for every past day, and a stand-in roster built the way the published one is.
+          A real roster would have different margins.
+        </li>
+      </ul>
+    </section>
   );
 }

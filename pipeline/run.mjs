@@ -46,12 +46,20 @@ async function fetchAll() {
   const asOf = lastRecordAt.slice(11, 13) >= '23' ? lastDate : addDays(lastDate, -1);
   log(`latest record ${lastRecordAt} → last complete day ${asOf}`);
 
+  // The workflow runs several times a day because a scheduled GitHub run can start hours late.
+  // A run that finds nothing newer than what is already published stops here.
+  const current = readJson(p('public', 'data', 'board.json'));
+  if (current && current.mode === 'live' && current.runDate === runDate && current.asOf === asOf && !args.has('--force-statements') && !args.has('--force')) {
+    log(`the board for ${runDate} already holds data to ${asOf}; nothing to do (use --force to rebuild)`);
+    process.exit(0);
+  }
+
   const totals = await fetchDailyTotals(addDays(asOf, -1010));
   for (const d of Object.keys(totals)) if (d > asOf) delete totals[d];
   // Candidate topics by recent volume; keep those answered every day of the week
   // in workable numbers (the model works on log counts, so near-empty days break it).
   const candidates = await fetchTopTopics(addDays(asOf, -90), asOf, DEFAULTS.topicCandidates);
-  const daily = await fetchTopicDaily(candidates.map((t) => t.name), addDays(asOf, -450));
+  const daily = await fetchTopicDaily(candidates.map((t) => t.name), addDays(asOf, -(DEFAULTS.topicHistoryDays + DEFAULTS.topicTrainDays + 21)));
   const yearDays = dateRange(addDays(asOf, -363), asOf).filter((d) => totals[d] != null);
   const p05 = (name) => {
     const v = yearDays.map((d) => daily[name][d] || 0).sort((a, b) => a - b);

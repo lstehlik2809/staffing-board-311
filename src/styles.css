@@ -398,6 +398,48 @@ details pre { margin: var(--s2) 0 0; padding: 10px 12px; background: var(--band)
 
 .loading { padding: 80px 20px; text-align: center; color: var(--ink-2); }
 
+/* ---- the comparison: the same data as an ordinary dashboard (tile, traffic light) ---- */
+.contrast-grid { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: var(--s5); margin-top: var(--s4); align-items: start; }
+@media (max-width: 820px) { .contrast-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s4); } }
+.tile { border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s3) var(--s4); background: var(--raised); }
+.tile-num { font-size: 2.25rem; font-weight: 700; line-height: 1.1; margin-top: 2px; }
+.tile-arrow { font-size: var(--fs-body); font-weight: 600; margin-top: 2px; color: var(--ink-2); }
+.tile-arrow.red { color: var(--alert); }
+.tile-vs { font-weight: 400; color: var(--muted); font-size: var(--fs-small); }
+.tile-note { margin-top: var(--s2); font-size: var(--fs-small); color: var(--ink-2); }
+.contrast-count { font-size: var(--fs-small); color: var(--ink); margin-top: var(--s2); max-width: 60em; }
+.contrast-count b { font-weight: 700; }
+.contrast-weeks { margin-top: var(--s5); }
+.bars { margin-top: var(--s2); max-width: 640px; }
+.bar-row { display: grid; grid-template-columns: 190px minmax(0, 1fr) 36px; align-items: center; gap: var(--s2); font-size: var(--fs-small); padding: 3px 0; }
+.bar-row i { display: block; height: 14px; border-radius: 2px; min-width: 2px; }
+.bar-row i.amber { background: var(--watch); opacity: 0.8; }
+.bar-row i.lim { background: var(--range-cap); }
+.bar-row b { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .bar-row { grid-template-columns: 110px minmax(0, 1fr) 30px; } }
+.sub-h { font-size: var(--fs-small); font-weight: 600; margin-top: var(--s5); }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+.sw.amber { background: var(--watch); opacity: 0.8; }
+.sw.lim { background: var(--range-cap); }
+.mini-static { border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 10px 12px 8px; min-width: 0; }
+.mini-static .m-name { font-size: var(--fs-small); font-weight: 500; color: var(--ink-2); }
+.mini-static.flag .m-name { color: var(--ink); font-weight: 700; }
+.mini-static svg { display: block; margin-top: 4px; }
+.mini-static .m-val { font-size: var(--fs-label); color: var(--muted); margin-top: 2px; }
+
+/* ---- the reader's own roster ---- */
+.own-roster { margin-top: var(--s3); }
+.own-roster summary { font-size: var(--fs-small); }
+.roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px 12px; margin-top: var(--s2); }
+.roster-grid label { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-label); color: var(--ink-2); }
+.roster-grid input { width: 100%; padding: 4px 8px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--raised); font-variant-numeric: tabular-nums; }
+
+/* ---- how often would it have fired ---- */
+.history { padding: var(--s2) 0 var(--s5); border-bottom: 1px solid var(--rule); }
+.history h2 { margin-top: var(--s1); max-width: 40em; }
+.history table.data td.txt { white-space: normal; }
+.history .notes { margin-top: var(--s3); max-width: 62em; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

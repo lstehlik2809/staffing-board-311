@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addDays, diffDays } from '../src/model/calendar.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const p = (...parts) => path.join(ROOT, ...parts);
@@ -76,15 +77,23 @@ export async function fetchTopTopics(start, end, n) {
   return rows.map((r) => ({ name: r.inquiry_name, calls: +r.n }));
 }
 
-/** Daily calls per topic since `start` → { topic: { date: n } }. */
+/**
+ * Daily calls per topic since `start` → { topic: { date: n } }.
+ * One grouped query over more than a year of 70 topics can exceed the source's time limit, so
+ * the period is fetched in 75-day pieces, each with its own timeout and retries.
+ */
 export async function fetchTopicDaily(names, start) {
-  const rows = await soql({
-    $select: 'date,inquiry_name,count(*) as n',
-    $where: `date >= '${ts(start)}' AND inquiry_name in (${names.map(quote).join(',')})`,
-    $group: 'date,inquiry_name', $limit: '50000',
-  });
   const out = Object.fromEntries(names.map((n) => [n, {}]));
-  for (const r of rows) out[r.inquiry_name][r.date.slice(0, 10)] = +r.n;
+  const stop = addDays(nyToday(), 3);          // exclusive upper bound: past today, whatever the source holds
+  for (let from = start; diffDays(from, stop) < 0; from = addDays(from, 75)) {
+    const to = addDays(from, 75);
+    const rows = await soql({
+      $select: 'date,inquiry_name,count(*) as n',
+      $where: `date >= '${ts(from)}' AND date < '${ts(to)}' AND inquiry_name in (${names.map(quote).join(',')})`,
+      $group: 'date,inquiry_name', $limit: '50000',
+    });
+    for (const r of rows) out[r.inquiry_name][r.date.slice(0, 10)] = +r.n;
+  }
   return out;
 }
 

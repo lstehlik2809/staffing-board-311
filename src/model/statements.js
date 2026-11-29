@@ -60,8 +60,10 @@ export function headline(f) {
       : v.last_7_days_total != null ? ` The last 7 days had ${v.last_7_days_total} calls, ${v.last_7_days_status}.` : '';
     return `No action needed. ${dayPart}, and no rule has fired.${tail}`;
   }
-  const parts = f.triggered_rules.map((r) => `${r.rule} (${r.responder})`);
-  return `Action needed: ${parts.join('; ')}.`;
+  // What fired, with its key number, then who responds: the board lists the full response beside each rule.
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const parts = f.triggered_rules.map((r) => `${cap(r.what_fired)} (${r.responder}).`);
+  return `Action needed: ${parts.join(' ')}`;
 }
 
 export function templateStatements(f) {

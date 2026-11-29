@@ -10,7 +10,7 @@ import { writeJson, readJson, log } from './lib.mjs';
 // gpt-6.1-terra rather than gpt-6.2-sol: in a 2026-11-26 comparison on the board's
 // own fact sets (12 runs each) both passed every check first time and wrote
 // equally clear sentences; the code does the analysis, so a mid-size model is enough.
-export const LLM = { model: 'gpt-6.1-terra', reasoningEffort: 'medium', promptVersion: '2026-11-26.5' };
+export const LLM = { model: 'gpt-6.1-terra', reasoningEffort: 'medium', promptVersion: '2026-11-29.1' };
 
 export const SYSTEM_PROMPT = `You write the short statements on a contact-centre staffing board. A workforce planner reads them at a ten-minute daily huddle to decide whether tomorrow's roster needs changing.
 
@@ -24,10 +24,10 @@ Hard rules:
 5. Plain English, sentence case, no hedging, no exclamation marks, no emoji.
 
 The four statements:
-- headline: If overall is "no_rule_triggered", start with "No action needed." and then give the evidence in one or two sentences: the latest_day with its latest_day_calls and its exact latest_day_status phrase, and the highest_shortfall_risk value with its day. If either is null, use last_7_days_total instead. Never only restate the verdict (for example "No rule was triggered."). Otherwise start with "Action needed:" and, for each triggered rule, say in a few words what fired and who responds (use the responder exactly as written). Do not repeat the defined responses in full: the board lists them beside each rule. At most 45 words.
+- headline: If overall is "no_rule_triggered", start with "No action needed." and then give the evidence in one or two sentences: the latest_day with its latest_day_calls and its exact latest_day_status phrase, and the highest_shortfall_risk value with its day. If either is null, use last_7_days_total instead. Never only restate the verdict (for example "No rule was triggered."). Otherwise start with "Action needed:" and, for each triggered rule, say what fired and who responds: take what_fired (you may shorten it, but keep its key_figure character for character) and then the responder exactly as written, in brackets. Do not list rule names on their own and do not repeat the defined responses: the board lists them beside each rule. At most 60 words.
 - volume_title: for the chart of daily calls against the range expected the day before. One or two sentences, at most 40 words. Lead with the latest day: it must name latest_day, latest_day_calls, the exact latest_day_status phrase and latest_day_expected_range. Then say how many of the days shown fell outside their expected range, using the exact days_outside_phrase as the subject (for example "None of the 42 days shown fell outside its expected range."). Never say or imply that all days were within range unless days_outside_expected_range is 0.
 - staffing_title: for the chart of required agents against rostered agents over the next days. One sentence, at most 30 words. It must name the highest_shortfall_risk value and its day, and say how many days are at or above the action_threshold using the exact days_at_or_above_threshold_phrase.
-- topics_title: for the small charts of 7-day call totals (all calls and each topic). One or two sentences, at most 45 words. Give the last_7_days_total for all calls with its exact last_7_days_status phrase, then the topics. If any topics are outside the expected range, say how many and name each one (at most three) with its status. If none are, say it once, positively: that all topics_tracked topics are within the expected range (for example "All 24 topics are within the expected range."). Do not also say that none are outside it. Do not write the digit 0 for a count of zero.
+- topics_title: for the small charts of 7-day call totals (all calls and each topic). One or two sentences, at most 60 words. Give the last_7_days_total for all calls with its exact last_7_days_status phrase, then the topics. If any topics are outside the expected range, say how many and name each one (at most three) with its calls in the last 7 days, its status and its expected_range, all copied from FACTS. If none are, say it once, positively: that all topics_tracked topics are within the expected range (for example "All 24 topics are within the expected range."). Do not also say that none are outside it. Do not write the digit 0 for a count of zero.
 
 Return JSON only.`;
 
@@ -61,7 +61,7 @@ const BANNED = [
 ];
 // Numbers written as words must also be numbers that appear in the facts.
 const WORD_NUMBERS = { two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12' };
-const LIMITS = { headline: 45, volume_title: 40, staffing_title: 30, topics_title: 45 };
+const LIMITS = { headline: 60, volume_title: 40, staffing_title: 30, topics_title: 60 };
 
 /** Code-side checks of a set of statements against the facts. Returns violations. */
 export function validateStatements(st, facts) {
@@ -93,6 +93,8 @@ export function validateStatements(st, facts) {
   if (facts.overall === 'rules_triggered') {
     for (const r of facts.triggered_rules) {
       if (!st.headline.includes(r.responder)) problems.push(`headline: must name the responder "${r.responder}"`);
+      // Not just the rule's name: what it found, in the key figure.
+      if (r.key_figure && !st.headline.includes(r.key_figure)) problems.push(`headline: for "${r.rule}" it must give what fired, including "${r.key_figure}"`);
     }
   }
   if (!st.volume_title.includes(v.latest_day)) problems.push(`volume_title: must name the day "${v.latest_day}"`);
@@ -142,6 +144,8 @@ export function validateStatements(st, facts) {
   } else {
     for (const o of t.outside.slice(0, 3)) {
       if (!st.topics_title.includes(o.topic)) problems.push(`topics_title: must name the topic "${o.topic}"`);
+      if (!st.topics_title.includes(o.last_7_days_calls)) problems.push(`topics_title: must give the calls for "${o.topic}", "${o.last_7_days_calls}"`);
+      if (!st.topics_title.includes(o.expected_range)) problems.push(`topics_title: must give the expected range for "${o.topic}", "${o.expected_range}"`);
     }
   }
   return problems;

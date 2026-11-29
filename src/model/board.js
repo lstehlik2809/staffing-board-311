@@ -8,7 +8,12 @@ import { addDays, diffDays, dayType, holidayOn, fmtDay } from './calendar.js';
 import { components, quantilesCount, quantileLog, exceedProb } from './predict.js';
 import { fromLog } from './gibbs.js';
 import { rosterFor, capacityCalls } from './staffing.js';
-import { fmtInt, fmtRange, fmtProb } from './format.js';
+import { fmtInt, fmtRange, fmtProb, plural } from './format.js';
+
+// A ledger entry whose fit never converged (final R-hat above this) is not used to judge anything:
+// limits from a sampler that did not settle are not limits.
+export const LEDGER_MAX_RHAT = 1.1;
+export const converged = (e) => !!e && !(e.r > LEDGER_MAX_RHAT);
 
 /** 'within' | 'above' | 'below' relative to control limits. */
 export const statusVs = (actual, lo, hi) => (actual > hi ? 'above' : actual < lo ? 'below' : 'within');
@@ -59,8 +64,11 @@ export function outlookBasis({ fit, planningDay, days, rules }) {
  * Staffing outlook: required agents against rostered agents, day by day.
  * locked: { [date]: calls at the roster percentile of the forecast made at lock time }
  * rosterAdjust: agents added to (or removed from) every day's roster by the reader.
+ * rosterOwn: { [date]: agents } the reader's own roster, used instead of the model-built
+ *   stand-in for any day it covers (the published roster is the model's own 90th percentile
+ *   from 14 days earlier, not a real one).
  */
-export function staffingOutlook({ basis, locked, peakShare, st, rules, rosterAdjust = 0 }) {
+export function staffingOutlook({ basis, locked, peakShare, st, rules, rosterAdjust = 0, rosterOwn = null }) {
   return basis.map((b) => {
     const share = peakShare[profileType(b.date)];
     const req = b.qCalls.map((calls) => rosterFor(calls, share, st));
@@ -70,10 +78,11 @@ export function staffingOutlook({ basis, locked, peakShare, st, rules, rosterAdj
       required: { q05: req[0], q25: req[1], q50: req[2], q75: req[3], q95: req[4] },
     };
     const lockedCalls = locked[b.date];
-    if (lockedCalls == null) {
+    const own = rosterOwn && rosterOwn[b.date] != null ? Math.max(1, Math.round(rosterOwn[b.date])) : null;
+    if (lockedCalls == null && own == null) {
       return { ...row, rostered: null, shortfallProb: null, surplusProb: null, status: 'no_roster', addAgents: null };
     }
-    const rostered = Math.max(1, rosterFor(lockedCalls, share, st) + rosterAdjust);
+    const rostered = Math.max(1, (own != null ? own : rosterFor(lockedCalls, share, st)) + rosterAdjust);
     // P(required > rostered) = P(calls > the most calls this roster can serve)
     const cap = capacityCalls(rostered, share, st);
     const shortfallProb = exceedProb(b.comp, cap);
@@ -82,16 +91,20 @@ export function staffingOutlook({ basis, locked, peakShare, st, rules, rosterAdj
     const addAgents = Math.max(0, rosterFor(b.callsAtRisk, share, st) - rostered);
     const status = shortfallProb >= rules.shortfallProb ? 'shortfall'
       : surplusProb >= rules.surplusProb ? 'surplus' : 'holds';
-    return { ...row, lockedCalls: Math.round(lockedCalls), rostered, capacity: cap, shortfallProb, surplusProb, status, addAgents };
+    return { ...row, lockedCalls: lockedCalls == null ? null : Math.round(lockedCalls), own: own != null, rostered, capacity: cap, shortfallProb, surplusProb, status, addAgents };
   });
 }
 
 // ---- Routine: the four rules, each with a defined response and responder ----
 // Illustrative. A real team would agree these with the owner before building.
 
+// The board has to be ready before the huddle it is for. The source publishes with a lag and
+// scheduled GitHub runs can start hours late, so the huddle is set at 13:00 New York time and
+// the page says so when a refresh lands after it (see huddleStatus).
+export const HUDDLE_TIME = '13:00';
 export const ROUTINE = {
   owner: 'Duty workforce planner',
-  meeting: 'Daily staffing huddle, 09:00, ten minutes',
+  meeting: `Daily staffing huddle, ${HUDDLE_TIME} New York time, ten minutes`,
   quiet: 'If no rule has fired, the huddle confirms the roster and moves on.',
   rules: [
     {
@@ -101,7 +114,7 @@ export const ROUTINE = {
       rule: 'For any of the next 7 days, the chance that required agents exceed rostered agents is 25% or more (or the roster is very likely more than 15% too large).',
       response: 'Offer overtime or call in the flex pool for that day; if over-rostered, offer voluntary time off or move agents to training.',
       responder: 'Duty workforce planner',
-      deadline: '15:00 the day before',
+      deadline: '16:00 the day before',
     },
     {
       id: 'day',
@@ -152,6 +165,85 @@ export function evaluateSignals({ day, week, outlook, topics }) {
   ];
 }
 
+/** Was this edition published after the huddle it is for? (New York clock.) */
+export function huddleStatus(generatedAt, runDate) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(generatedAt)).map((x) => [x.type, x.value]));
+  const date = `${parts.year}-${parts.month}-${parts.day}`;
+  const time = `${parts.hour}:${parts.minute}`;
+  return { date, time, huddle: HUDDLE_TIME, late: date > runDate || (date === runDate && time > HUDDLE_TIME) };
+}
+
+const listNames = (names) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/** One line of evidence per rule: brief when clear, complete when fired. Shown on the page. */
+export function ruleEvidence(id, fired, { day, week, outlook, topics, rules }) {
+  if (id === 'staffing') {
+    const rated = outlook.filter((r) => r.shortfallProb != null);
+    if (!rated.length) return 'No roster on file for the next days.';
+    const short = outlook.filter((r) => r.status === 'shortfall');
+    const surplus = outlook.filter((r) => r.status === 'surplus');
+    if (short.length > 2) {
+      const top = short.reduce((a, b) => (b.shortfallProb > a.shortfallProb ? b : a));
+      return `${short.length} of the next ${outlook.length} days at or above ${fmtProb(rules.shortfallProb)}; highest ${fmtProb(top.shortfallProb)} on ${fmtDay(top.date)} (add ${top.addAgents} ${plural(top.addAgents, 'agent', 'agents')}).`;
+    }
+    if (short.length) return `${short.map((r) => `${fmtDay(r.date)}: ${fmtProb(r.shortfallProb)} shortfall risk, add ${r.addAgents} ${plural(r.addAgents, 'agent', 'agents')}`).join('; ')}.`;
+    if (surplus.length) return `Very likely over-rostered on ${surplus.map((r) => fmtDay(r.date)).join(', ')}.`;
+    const worst = rated.reduce((a, b) => (b.shortfallProb > a.shortfallProb ? b : a));
+    return `Highest shortfall risk ${fmtProb(worst.shortfallProb)}, on ${fmtDay(worst.date)}; act at ${fmtProb(rules.shortfallProb)}.`;
+  }
+  if (id === 'day') {
+    if (day.calls == null) return `${fmtDay(day.date)} has no usable record.`;
+    return fired
+      ? `${fmtDay(day.date)}: ${fmtInt(day.calls)} calls, ${day.status} the expected ${fmtRange(day.lo, day.hi)}.`
+      : `${fmtDay(day.date)}: ${fmtInt(day.calls)} calls.`;
+  }
+  if (id === 'week') {
+    if (week.total == null) return 'The last 7 days include a day with no usable record.';
+    return fired
+      ? `7 days to ${fmtDay(week.end)}: ${fmtInt(week.total)} calls, ${week.status} the expected ${fmtRange(week.lo, week.hi)}.`
+      : `7 days to ${fmtDay(week.end)}: ${fmtInt(week.total)} calls.`;
+  }
+  const flagged = topics.filter((t) => t.status === 'above' || t.status === 'below');
+  if (!flagged.length) return `${topics.length} topics checked.`;
+  return `${flagged.length} of ${topics.length}: ${flagged.map((t) => `${t.name} (${t.status})`).join('; ')}.`;
+}
+
+/**
+ * What a fired rule found, as a short phrase with its key number, and the one figure a
+ * headline must quote so that it says more than the rule's name. Used by the template
+ * writer and handed to the language model.
+ */
+export function whatFired(id, { day, week, outlook, topics, rules }) {
+  if (id === 'staffing') {
+    const short = outlook.filter((r) => r.status === 'shortfall');
+    const surplus = outlook.filter((r) => r.status === 'surplus');
+    const parts = [];
+    let key = null;
+    if (short.length) {
+      const top = short.reduce((a, b) => (b.shortfallProb > a.shortfallProb ? b : a));
+      key = fmtProb(top.shortfallProb);
+      parts.push(`${short.length} of the next ${outlook.length} days at or above the ${fmtProb(rules.shortfallProb)} action threshold, highest shortfall risk ${key} on ${fmtDay(top.date)}`);
+    }
+    if (surplus.length) {
+      if (!key) key = fmtDay(surplus[0].date);
+      parts.push(`the roster is very likely too large on ${listNames(surplus.map((r) => fmtDay(r.date)))}`);
+    }
+    return { text: parts.join('; '), key };
+  }
+  if (id === 'day') {
+    return { text: `${fmtDay(day.date)} had ${fmtInt(day.calls)} calls, ${statusPhrase(day.status)}`, key: fmtInt(day.calls) };
+  }
+  if (id === 'week') {
+    return { text: `the last 7 days had ${fmtInt(week.total)} calls, ${statusPhrase(week.status)}`, key: fmtInt(week.total) };
+  }
+  const flagged = topics.filter((t) => t.status === 'above' || t.status === 'below');
+  const shown = flagged.slice(0, 3).map((t) => `${t.name} had ${fmtInt(t.latest.total)} calls in 7 days, ${statusPhrase(t.status)} of ${fmtRange(t.latest.lo, t.latest.hi)}`);
+  const more = flagged.length > 3 ? ` and ${flagged.length - 3} more` : '';
+  return { text: `${listNames(shown)}${more}`, key: flagged[0] ? flagged[0].name : null };
+}
+
 /** A rule outcome as the exact phrase every statement must use. */
 function statusPhrase(status) {
   if (status === 'within') return 'within the expected range';
@@ -175,7 +267,10 @@ export function buildFacts({ asOf, planningDay, day, week, pastWindow, nextDay, 
     planning_day: fmtDay(planningDay),
     outlook_days: outlook.length,
     overall: triggered.length === 0 ? 'no_rule_triggered' : 'rules_triggered',
-    triggered_rules: triggered.map((id) => ({ rule: routine[id].name, defined_response: routine[id].response, responder: routine[id].responder })),
+    triggered_rules: triggered.map((id) => {
+      const w = whatFired(id, { day, week, outlook, topics, rules });
+      return { rule: routine[id].name, what_fired: w.text, key_figure: w.key, defined_response: routine[id].response, responder: routine[id].responder };
+    }),
     volume: {
       latest_day: fmtDay(day.date),
       latest_day_status: statusPhrase(day.status),

@@ -13,7 +13,12 @@ thresholds and staffing figures are illustrative because no real team owns this 
 - **Supporting questions:** Was the latest day unusual? Has the last week shifted? Is any call
   topic behaving differently?
 - **Next action and owner:** defined per rule in `ROUTINE` (`src/model/board.js`): response,
-  responder, deadline.
+  responder, deadline. The huddle is at 13:00 New York time and the staffing response is due
+  16:00 the day before; the board is attempted four times a day from 06:17 UTC, and the page
+  says when an edition went out after its huddle (scheduled GitHub runs can start hours late).
+  Rules 3 and 4 have other owners (planning lead, knowledge lead) who are not in the huddle: the
+  board is shown to them through the lead story's list of responses, which is a weakness, not a
+  feature, and is the first thing a real team would change.
 - **Cost of a wrong reading:** acting on noise (overtime paid for nothing) or missing a real
   shift (queues). The board is built to stay quiet unless a rule fires.
 - **Viewport:** desktop first (1280 px and wider); reflows to one column below 1080 px.
@@ -46,6 +51,9 @@ and a map from each requirement to the part of the board that shows it, with jum
 | Agents required | Erlang C agents on the phones for the busiest hour ÷ (1 − shrinkage) | Per day; busiest-hour share from the last 8 weeks by day type | Agents rostered | Assumptions: 5-minute handle time, 80% answered in 30 s, 30% shrinkage. Not NYC 311's figures |
 | Agents rostered | Agents required at the 90th percentile of the forecast made 14 days before the day | Per day | — | Illustrative roster rule; moves with the assumptions |
 | Shortfall risk | P(agents required > agents rostered), including the small chance of an exceptional day | Per day, next 7 days | Action threshold 25% (illustrative) | Printed as a whole percent; "under 1%" / "over 99%" at the ends |
+| Topic limits | Predictive range of a topic's 7 days, widened (Sidak) for the 24 topics checked together | Per topic, 7 days ahead | as 7-day total | The panel as a whole has the 0.27% false-flag chance of a single series; no seasonal term |
+| Rule history | Days on which each rule would have fired, replayed from the ledger over the last 180 days (topics: 114) | Per past run day | Nominal rates: 0.3% for the day and week rules | Today's assumptions and profile used for every past day |
+| Ordinary tile / traffic light | Red at ±10% against the same weekday last week; amber when a week is 20% above the previous 4-week average | Per day / per 7 days | the control limits on the same data | Marritt's own example rules; counts only days both ways could judge |
 
 Disclosure: the data describe calls, not people. No individual employee or caller is shown.
 
@@ -57,10 +65,15 @@ Disclosure: the data describe calls, not people. No individual employee or calle
 | Primary | Was the latest day unusual, and what is expected next? | Calls vs expected range | Range bars with dots; forecast as bars only | Largest panel: 51 days need the width | Tooltip, keyboard, table |
 | Primary | Does the roster fit? | Required agents (range) vs rostered | Interval bars with a roster marker, risk as text | Beside the volume chart: same days continue | Assumption controls, table |
 | Supporting | Has anything shifted over a week, and where? | 7-day totals vs expected range | Small multiples, flagged panels emphasised | Full width below | Selecting a panel opens its chart and table in place, directly under that panel's row and joined to it like a tab; Escape or Close returns focus to the panel |
+| Supporting | Why limits, not tiles? | Tile and traffic-light flags against limit flags, same data | Tile mock-up, two strips of days, two bars | Below the topics: the comparison Marritt asks for | Table of flagged days |
+| Reference | How often would it have said "act"? | Days fired per rule, replayed | Table and notes | Before the reference cards | Dates of fired days |
 | Reference | What happens when a rule fires? Can I trust the sentences and the model? | Routine, audit, track record | Three cards | Below the fold: read once, then on demand | Audit JSON, model details |
+| Separate view | Does an HR metric deserve a dashboard? | Invented monthly attrition, 24 units | Tile, control chart, small multiples, paired bars | Reached from the View menu; the same argument on the common case | New draw of invented data |
 
-Controls: demo tools (view, statements on/off, theme) sit in the small edition line, not in
-the planner's reading path. Four staffing assumptions and the model seed and priors change
+Controls: demo tools (view, statements, theme) sit in the small edition line, not in
+the planner's reading path. Statements have three arms: as published (machine-written when the
+run used the language model), rule-based for the same facts, and off. The staffing panel also takes
+the reader's own roster for the next seven days. Four staffing assumptions, an own roster, and the model seed and priors change
 the lead story as well as the staffing chart, so whenever any of them differs from the
 published board a notice at the top lists what changed and offers one reset. When a setting
 changes a fact a published sentence was written from, that sentence is replaced by a
@@ -95,4 +108,6 @@ required-versus-rostered comparison on a shared agents scale.
 5. Find the exact 7-day total for one topic and return to the overview.
 6. Say what limits trust in the numbers.
 
-Not yet run with representative users.
+Not yet run with representative users. Run it three ways with different people: machine-written
+statements, rule-based statements for the same facts, and none. If the first two answer the same,
+the language model adds nothing here.

@@ -8,8 +8,12 @@ name: Daily refresh and deploy
 
 on:
   schedule:
-    # 11:30 UTC is early morning in New York, after the source's overnight update.
-    - cron: '30 11 * * *'
+    # GitHub starts scheduled runs late, by hours on busy days (the 11:30 UTC schedule used until
+    # 28 Nov started at 19:04 and 20:11 UTC), and runs at :00 and :30 are the most delayed. So the
+    # board is attempted four times from early morning on off-peak minutes. A run that finds
+    # nothing newer than what is published stops straight away (see pipeline/run.mjs), so the
+    # extra attempts cost a fetch, not a rebuild. The huddle is at 13:00 New York time (18:00 UTC).
+    - cron: '17 6,9,12,15 * * *'
   workflow_dispatch:
     inputs:
       rewrite_statements:

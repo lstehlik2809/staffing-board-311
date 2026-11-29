@@ -1,7 +1,7 @@
 import React from 'react';
 import { IconOk, IconAlert, IconPen } from '../lib/ui.jsx';
+import { ruleEvidence } from '../model/board.js';
 import { fmtDay } from '../model/calendar.js';
-import { fmtInt, fmtRange, fmtProb, plural } from '../model/format.js';
 
 /**
  * Who wrote a sentence — printed under every statement, like a byline.
@@ -10,7 +10,7 @@ import { fmtInt, fmtRange, fmtProb, plural } from '../model/format.js';
 export function Byline({ narrative, provenance, full = false, onHow }) {
   let text;
   if (provenance === 'custom') text = 'Rule-based sentence for your settings (no language model)';
-  else if (narrative.source !== 'llm') text = 'Rule-based sentence (no language model)';
+  else if (provenance === 'template' || narrative.source !== 'llm') text = 'Rule-based sentence (no language model)';
   else if (full) text = `Machine-written by ${narrative.model} from the numbers on this page; every number checked by code`;
   else text = 'Machine-written, checked by code';
   return (
@@ -19,39 +19,6 @@ export function Byline({ narrative, provenance, full = false, onHow }) {
       {onHow && <> · <button className="btn link" type="button" onClick={onHow}>how it was written</button></>}
     </p>
   );
-}
-
-/** One line of evidence per rule: brief when clear, complete when fired. */
-function evidence(id, fired, { day, week, outlook, topics, rules }) {
-  if (id === 'staffing') {
-    const rated = outlook.filter((r) => r.shortfallProb != null);
-    if (!rated.length) return 'No roster on file for the next days.';
-    const short = outlook.filter((r) => r.status === 'shortfall');
-    const surplus = outlook.filter((r) => r.status === 'surplus');
-    if (short.length > 2) {
-      const top = short.reduce((a, b) => (b.shortfallProb > a.shortfallProb ? b : a));
-      return `${short.length} of the next ${outlook.length} days at or above ${fmtProb(rules.shortfallProb)}; highest ${fmtProb(top.shortfallProb)} on ${fmtDay(top.date)} (add ${top.addAgents} ${plural(top.addAgents, 'agent', 'agents')}).`;
-    }
-    if (short.length) return `${short.map((r) => `${fmtDay(r.date)}: ${fmtProb(r.shortfallProb)} shortfall risk, add ${r.addAgents} ${plural(r.addAgents, 'agent', 'agents')}`).join('; ')}.`;
-    if (surplus.length) return `Very likely over-rostered on ${surplus.map((r) => fmtDay(r.date)).join(', ')}.`;
-    const worst = rated.reduce((a, b) => (b.shortfallProb > a.shortfallProb ? b : a));
-    return `Highest shortfall risk ${fmtProb(worst.shortfallProb)}, on ${fmtDay(worst.date)}; act at ${fmtProb(rules.shortfallProb)}.`;
-  }
-  if (id === 'day') {
-    if (day.calls == null) return `${fmtDay(day.date)} has no usable record.`;
-    return fired
-      ? `${fmtDay(day.date)}: ${fmtInt(day.calls)} calls, ${day.status} the expected ${fmtRange(day.lo, day.hi)}.`
-      : `${fmtDay(day.date)}: ${fmtInt(day.calls)} calls.`;
-  }
-  if (id === 'week') {
-    if (week.total == null) return 'The last 7 days include a day with no usable record.';
-    return fired
-      ? `7 days to ${fmtDay(week.end)}: ${fmtInt(week.total)} calls, ${week.status} the expected ${fmtRange(week.lo, week.hi)}.`
-      : `7 days to ${fmtDay(week.end)}: ${fmtInt(week.total)} calls.`;
-  }
-  const flagged = topics.filter((t) => t.status === 'above' || t.status === 'below');
-  if (!flagged.length) return `${topics.length} topics checked.`;
-  return `${flagged.length} of ${topics.length}: ${flagged.map((t) => `${t.name} (${t.status})`).join('; ')}.`;
 }
 
 export default function StatusBand({ board, live, statement, provenance, showStatements, onHow }) {
@@ -92,7 +59,7 @@ export default function StatusBand({ board, live, statement, provenance, showSta
                 {s.triggered ? <IconAlert /> : <IconOk />}
                 <span className="name">{r.check}</span>
                 <span className={`state ${s.triggered ? 'fired' : 'clear'}`}>{s.triggered ? 'Fired' : 'Clear'}</span>
-                <div className="evidence">{evidence(r.id, s.triggered, ctx)}</div>
+                <div className="evidence">{ruleEvidence(r.id, s.triggered, ctx)}</div>
                 {s.triggered && (
                   <div className="response"><b>{r.responder}</b>, {r.deadline.charAt(0).toLowerCase() + r.deadline.slice(1)}: {r.response}</div>
                 )}

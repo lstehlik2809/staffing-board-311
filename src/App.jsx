@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULTS, WIDER_PRIORS } from './model/config.js';
 import { addDays, diffDays, fmtDay } from './model/calendar.js';
-import { staffingOutlook, evaluateSignals, buildFacts } from './model/board.js';
+import { staffingOutlook, evaluateSignals, buildFacts, huddleStatus } from './model/board.js';
 import { templateStatements } from './model/statements.js';
 import VolumeChart from './components/VolumeChart.jsx';
 import StaffingPanel, { SERVICE_LEVELS } from './components/StaffingPanel.jsx';
 import TopicsGrid from './components/TopicsGrid.jsx';
 import StatusBand, { Byline } from './components/StatusBand.jsx';
-import { RoutineCard, AuditCard, ModelCard, Notes, IdeaInBrief } from './components/Cards.jsx';
+import ContrastPanel from './components/ContrastPanel.jsx';
+import AttritionDemo from './components/AttritionDemo.jsx';
+import { RoutineCard, AuditCard, ModelCard, Notes, IdeaInBrief, HistoryCard } from './components/Cards.jsx';
 import { jumpTo } from './lib/ui.jsx';
 
 // The "What is this?" line under the masthead is for first-time visitors; once
@@ -20,9 +22,12 @@ const BASE = import.meta.env.BASE_URL;
 const nyToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const withYear = (iso) => `${fmtDay(iso)} ${iso.slice(0, 4)}`;
 
+// statements: 'written' = as published (machine-written when the run used the language model),
+// 'rules' = the rule-based sentences for the same facts (the control arm of the test), 'off'.
 const readHash = () => {
   const q = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  return { view: q.get('view') || 'live', statements: q.get('statements') !== 'off' };
+  const st = q.get('statements');
+  return { view: q.get('view') || 'live', stmt: st === 'off' ? 'off' : st === 'rules' ? 'rules' : 'written' };
 };
 
 // What each chart is, in plain words. Shown as the title when statements are off.
@@ -42,13 +47,14 @@ const idOf = (b) => `${b.mode}|${b.scenario ? b.scenario.id : 'live'}|${b.genera
 const defaultsOf = (b) => {
   const a = b.staffing.assumptions;
   const sl = SERVICE_LEVELS.find((s) => s.slTarget === a.slTarget && s.answerSec === a.answerSec) || SERVICE_LEVELS[1];
-  return { ahtSec: a.ahtSec, shrinkage: a.shrinkage, sl: sl.key, rosterAdjust: 0 };
+  return { ahtSec: a.ahtSec, shrinkage: a.shrinkage, sl: sl.key, rosterAdjust: 0, rosterOwn: null };
 };
 
 export default function App() {
   const initial = useMemo(readHash, []);
   const [view, setView] = useState(initial.view);
-  const [showStatements, setShowStatements] = useState(initial.statements);
+  const [stmt, setStmt] = useState(initial.stmt);
+  const showStatements = stmt !== 'off';
   // Light by default, whatever the system setting; Dark and Auto (follow the system) on request.
   const [theme, setTheme] = useState('light');
   const [board, setBoard] = useState(null);
@@ -64,13 +70,13 @@ export default function App() {
   useEffect(() => {
     const q = new URLSearchParams();
     if (view !== 'live') q.set('view', view);
-    if (!showStatements) q.set('statements', 'off');
+    if (stmt !== 'written') q.set('statements', stmt);
     const hash = q.toString();
     window.history.replaceState(null, '', hash ? `#${hash}` : window.location.pathname + window.location.search);
-  }, [view, showStatements]);
+  }, [view, stmt]);
 
   useEffect(() => {
-    const onHash = () => { const h = readHash(); setView(h.view); setShowStatements(h.statements); };
+    const onHash = () => { const h = readHash(); setView(h.view); setStmt(h.stmt); };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -86,6 +92,7 @@ export default function App() {
 
   // ---- load the board (live or an invented-data scenario)
   useEffect(() => {
+    if (view === 'attrition') return undefined;   // the HR example is self-contained: no board to load
     let cancelled = false;
     setError(null);
     const url = view === 'live' ? `${BASE}data/board.json` : `${BASE}data/scenarios/${view}.json`;
@@ -100,7 +107,7 @@ export default function App() {
 
   // ---- fit the model in a worker: same code, same seed as the pipeline
   useEffect(() => {
-    if (!board || !fitCfg) return undefined;
+    if (!board || !fitCfg || view === 'attrition') return undefined;
     if (workerRef.current) workerRef.current.terminate();
     const worker = new Worker(new URL('./worker/fit.worker.js', import.meta.url), { type: 'module' });
     workerRef.current = worker;
@@ -130,7 +137,7 @@ export default function App() {
       rules: board.staffing.rules,
     });
     return () => worker.terminate();
-  }, [board, fitCfg]);
+  }, [board, fitCfg, view]);
 
   const defaultCfg = useMemo(() => (board ? { seed: board.model.sampler.seed } : null), [board]);
   const fitted = board && fit.boardId === idOf(board) ? fit.result : null;
@@ -142,7 +149,7 @@ export default function App() {
     const st = { ...board.staffing.assumptions, ahtSec: params.ahtSec, shrinkage: params.shrinkage, slTarget: sl.slTarget, answerSec: sl.answerSec };
     const forecast = fitted ? fitted.forecast : board.forecast;
     const outlook = fitted
-      ? staffingOutlook({ basis: fitted.basis, locked: board.staffing.locked, peakShare: board.staffing.peakShare, st, rules: board.staffing.rules, rosterAdjust: params.rosterAdjust })
+      ? staffingOutlook({ basis: fitted.basis, locked: board.staffing.locked, peakShare: board.staffing.peakShare, st, rules: board.staffing.rules, rosterAdjust: params.rosterAdjust, rosterOwn: params.rosterOwn })
       : board.staffing.outlook;
     const day = board.pastDays[board.pastDays.length - 1];
     const week = board.weeks.blocks[board.weeks.blocks.length - 1];
@@ -159,9 +166,10 @@ export default function App() {
       && JSON.stringify(facts.triggered_rules) === JSON.stringify(board.facts.triggered_rules);
     const published = board.narrative.statements;
     const tpl = templateStatements(facts);
-    const statements = same ? published : { ...published, headline: tpl.headline, staffing_title: tpl.staffing_title };
+    // 'rules' shows the rule-based sentences for the facts on screen: the control arm of the test.
+    const statements = stmt === 'rules' ? tpl : same ? published : { ...published, headline: tpl.headline, staffing_title: tpl.staffing_title };
     return { forecast, outlook, signals, facts, statements, changed: !same };
-  }, [board, params, fitted]);
+  }, [board, params, fitted, stmt]);
 
   const verification = useMemo(() => {
     if (!board || !fitted || fit.status !== 'done') return null;
@@ -173,6 +181,26 @@ export default function App() {
     });
     return { maxDiff, match: maxDiff <= 0.01 };
   }, [board, fitted, fit.status]);
+
+  const viewSelect = (
+    <label>View
+      <select value={view} onChange={(e) => setView(e.target.value)}>
+        <option value="live">Live data</option>
+        {scenarios.map((s) => <option key={s.id} value={s.id}>Invented: {s.title}</option>)}
+        <option value="attrition">Invented HR example: monthly attrition</option>
+      </select>
+    </label>
+  );
+  const themeSelect = (
+    <label>Theme
+      <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+        <option value="light">Light</option><option value="dark">Dark</option><option value="auto">Auto (system)</option>
+      </select>
+    </label>
+  );
+  if (view === 'attrition') {
+    return <div className="wrap"><AttritionDemo tools={<>{viewSelect}{themeSelect}</>} goLive={() => setView('live')} /></div>;
+  }
 
   if (error) {
     return (
@@ -198,6 +226,7 @@ export default function App() {
   if (params.ahtSec !== defaults.ahtSec) changes.push(`handle time ${(params.ahtSec / 60).toFixed(1)} min`);
   if (params.shrinkage !== defaults.shrinkage) changes.push(`shrinkage ${Math.round(params.shrinkage * 100)}%`);
   if (params.sl !== defaults.sl) changes.push(`service level ${params.sl.replace('/', '% in ')} s`);
+  if (params.rosterOwn) changes.push('your own roster');
   if (params.rosterAdjust !== 0) changes.push(`roster ${params.rosterAdjust > 0 ? '+' : '−'}${Math.abs(params.rosterAdjust)} agents`);
   if (fitCfg.seed !== defaultCfg.seed) changes.push(`model seed ${fitCfg.seed}`);
   if (fitCfg.priors !== 'default') changes.push('wider priors');
@@ -207,9 +236,13 @@ export default function App() {
   };
 
   const title = (key) => (showStatements ? live.statements[key] : NEUTRAL[key]);
+  // who wrote what: the rules arm is always rule-based; a changed setting makes the affected sentences rule-based too
+  const prov = stmt === 'rules' ? 'template' : live.changed ? 'custom' : board.narrative.source;
   const byline = (key) => (showStatements
-    ? <Byline narrative={board.narrative} provenance={live.changed && key === 'staffing_title' ? 'custom' : board.narrative.source} />
+    ? <Byline narrative={board.narrative} provenance={stmt === 'rules' ? 'template' : live.changed && key === 'staffing_title' ? 'custom' : board.narrative.source} />
     : null);
+  const hs = isLive ? huddleStatus(board.generatedAt, board.runDate) : null;
+  const publishedLabel = board.narrative.source === 'llm' ? 'Machine-written' : 'Rule-based (published)';
   const goAudit = () => { const el = document.getElementById('audit'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
   return (
@@ -227,21 +260,15 @@ export default function App() {
           </span>
           <div className="tools" role="group" aria-label="Demo tools">
             <span>Demo tools</span>
-            <label>View
-              <select value={view} onChange={(e) => setView(e.target.value)}>
-                <option value="live">Live data</option>
-                {scenarios.map((s) => <option key={s.id} value={s.id}>Invented: {s.title}</option>)}
+            {viewSelect}
+            <label>Statements
+              <select value={stmt} onChange={(e) => setStmt(e.target.value)}>
+                <option value="written">{publishedLabel}</option>
+                <option value="rules">Rule-based, same facts</option>
+                <option value="off">Off</option>
               </select>
             </label>
-            <label className="check">
-              <input type="checkbox" checked={showStatements} onChange={(e) => setShowStatements(e.target.checked)} />
-              Written statements
-            </label>
-            <label>Theme
-              <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-                <option value="light">Light</option><option value="dark">Dark</option><option value="auto">Auto (system)</option>
-              </select>
-            </label>
+            {themeSelect}
           </div>
         </div>
       </header>
@@ -267,6 +294,11 @@ export default function App() {
           <span><b>Out of date.</b> This board was last refreshed on {fmtDay(board.runDate)} with data to {fmtDay(board.asOf)}; its planning day has passed. Do not use it for today’s roster.</span>
         </div>
       )}
+      {hs && hs.late && !stale && (
+        <div className="notice" role="note">
+          <span><b>Published after its huddle.</b> This edition went out at {hs.time} New York time; the huddle it is for starts at {hs.huddle}. The scheduled refresh ran late, so treat the roster response deadline as at risk.</span>
+        </div>
+      )}
       {changes.length > 0 && (
         <div className="notice" role="status">
           <span><b>Your settings, not the published board:</b> {changes.join('; ')}. {live.changed ? 'Sentences that depend on them are now rule-based.' : 'The published sentences still match these numbers.'}</span>
@@ -275,7 +307,7 @@ export default function App() {
       )}
 
       <main className="fade" key={idOf(board)}>
-        <StatusBand board={board} live={live} statement={live.statements.headline} provenance={live.changed ? 'custom' : board.narrative.source} showStatements={showStatements} onHow={goAudit} />
+        <StatusBand board={board} live={live} statement={live.statements.headline} provenance={prov} showStatements={showStatements} onHow={goAudit} />
 
         <div className="columns">
           <section className="story" aria-labelledby="vol-h">
@@ -300,6 +332,7 @@ export default function App() {
               outlook={live.outlook} planningDay={board.planningDay} lockedFrom={board.staffing.lockedFrom}
               params={params} setParams={setParams} defaults={defaults}
               ready={!!fitted} busy={busy} threshold={board.staffing.rules.shortfallProb}
+              published={board.staffing.outlook}
             />
           </section>
         </div>
@@ -314,15 +347,18 @@ export default function App() {
           <TopicsGrid weeks={board.weeks} topics={board.topics} />
         </section>
 
+        <ContrastPanel board={board} />
+
         <div className="reference">
-          <IdeaInBrief live={isLive} />
+          <IdeaInBrief live={isLive} setView={setView} />
           <p className="kicker ref-kicker">Reference · how this board works</p>
+          {board.history && <HistoryCard history={board.history} />}
           <div className="ref-cols">
-            <RoutineCard routine={board.routine} />
+            <RoutineCard routine={board.routine} hs={hs} />
             <AuditCard narrative={board.narrative} facts={board.facts} base={BASE} id="audit" />
             <ModelCard board={board} fit={{ ...fit, result: fitted }} fitCfg={fitCfg} setFitCfg={setFitCfg} verification={verification} defaultCfg={defaultCfg} />
           </div>
-          <Notes board={board} base={BASE} scenarios={scenarios} setView={setView} showStatements={showStatements} setShowStatements={setShowStatements} />
+          <Notes board={board} base={BASE} scenarios={scenarios} setView={setView} stmt={stmt} setStmt={setStmt} />
         </div>
       </main>
     </div>

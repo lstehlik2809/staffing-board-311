@@ -23,7 +23,7 @@ function StaffStatus({ row }) {
  *  - the chance of a shortfall against the action threshold, on a shared 0–100% scale.
  * The second is the number the decision turns on, so it gets its own encoding, not just a label.
  */
-export default function StaffingPanel({ outlook, planningDay, lockedFrom, params, setParams, defaults, ready, busy, threshold }) {
+export default function StaffingPanel({ outlook, planningDay, lockedFrom, params, setParams, defaults, ready, busy, threshold, published }) {
   const [ref, width] = useWidth();
   const [active, setActive] = useState(null);
   const [showTable, setShowTable] = useState(false);
@@ -50,7 +50,7 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, params
   const bottom = TOP + outlook.length * ROW;
   const height = bottom + AXIS;
   const isDefault = params.ahtSec === defaults.ahtSec && params.shrinkage === defaults.shrinkage
-    && params.sl === defaults.sl && params.rosterAdjust === 0;
+    && params.sl === defaults.sl && params.rosterAdjust === 0 && !params.rosterOwn;
   const a = active != null ? outlook[active] : null;
 
   const onKey = (e) => {
@@ -137,8 +137,9 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, params
               <dt>Calls forecast (90%)</dt><dd>{fmtRange(a.calls[0], a.calls[4])}</dd>
               <dt>Busiest hour</dt><dd>{fmtShare(a.peakShare)} of the day</dd>
             </dl>
-            {a.rostered != null && lockedFrom[a.date] && (
-              <div className="t-note">Roster fixed with data to {fmtDay(lockedFrom[a.date])}, at the 90th percentile of the forecast made then ({fmtInt(a.lockedCalls)} calls).</div>
+            {a.own && <div className="t-note">Your own roster.</div>}
+            {a.rostered != null && !a.own && lockedFrom[a.date] && (
+              <div className="t-note">Stand-in roster: fixed with data to {fmtDay(lockedFrom[a.date])}, at the 90th percentile of the forecast made then ({fmtInt(a.lockedCalls)} calls).</div>
             )}
             {a.holiday && <div className="t-note">{a.holiday}.</div>}
             <div className="t-note"><StaffStatus row={a} /></div>
@@ -175,7 +176,9 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, params
         <h3>Assumptions you can change</h3>
         <p className="hint">
           Illustrative, not NYC 311’s own figures. They turn calls into agents; the chance of a shortfall barely moves with
-          them, because the roster is built from the same assumptions. They change the lead story as well as this chart.
+          them, because the published roster is a stand-in built from the same assumptions: the model’s own 90th percentile
+          of the forecast made 14 days earlier. Enter your own roster below to test the rule against real numbers. Changes
+          here change the lead story as well as this chart.
         </p>
         <div className="assume-grid">
           <div className="field">
@@ -200,10 +203,29 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, params
               onChange={(e) => setParams({ ...params, rosterAdjust: +e.target.value })} />
           </div>
         </div>
+        <details className="own-roster" open={!!params.rosterOwn}>
+          <summary>Use your own roster instead of the stand-in</summary>
+          <p className="hint">Agents you have rostered for the busiest hour of each day. The chance of a shortfall, the rule and the lead story recompute from them.</p>
+          <div className="roster-grid">
+            {(published || []).map((r) => (
+              <label key={r.date}>{fmtDay(r.date)}
+                <input type="number" inputMode="numeric" min="1" max="999" disabled={!ready}
+                  value={params.rosterOwn && params.rosterOwn[r.date] != null ? params.rosterOwn[r.date] : (r.rostered == null ? '' : r.rostered)}
+                  onChange={(e) => {
+                    const v = Math.round(+e.target.value);
+                    if (!(v >= 1)) return;
+                    const base = params.rosterOwn || Object.fromEntries(published.filter((x) => x.rostered != null).map((x) => [x.date, x.rostered]));
+                    setParams({ ...params, rosterOwn: { ...base, [r.date]: Math.min(999, v) } });
+                  }} />
+              </label>
+            ))}
+          </div>
+          {params.rosterOwn && <p className="small" style={{ marginTop: 6 }}><button className="btn link" type="button" onClick={() => setParams({ ...params, rosterOwn: null })}>Back to the stand-in roster</button></p>}
+        </details>
         <p className="small" style={{ marginTop: 8 }}>
           {!ready && 'Controls unlock when the model has finished fitting in your browser. '}
           {!isDefault && (
-            <button className="btn link" type="button" onClick={() => setParams({ ...defaults, rosterAdjust: 0 })}>Reset to the published assumptions</button>
+            <button className="btn link" type="button" onClick={() => setParams({ ...defaults, rosterAdjust: 0, rosterOwn: null })}>Reset to the published assumptions</button>
           )}
         </p>
       </div>
