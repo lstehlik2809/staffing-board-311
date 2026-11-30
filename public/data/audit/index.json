@@ -1,5 +1,12 @@
 [
   {
+    "id": "live-2026-11-30",
+    "generatedAt": "2026-11-30T19:55:58.901Z",
+    "source": "llm",
+    "factsHash": "6d463444003964b7",
+    "file": "live-2026-11-30.json"
+  },
+  {
     "id": "live-2026-11-29",
     "generatedAt": "2026-11-29T12:04:29.798Z",
     "source": "llm",
