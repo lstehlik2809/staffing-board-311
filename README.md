@@ -29,7 +29,7 @@ good outcome.
 | Test whether it changes decisions | Statements can be machine-written, rule-based for the same facts, or off (three arms); three invented-data scenarios and the read–judge–decide script are on the page |
 | Show why control limits beat tiles | "The comparison": the same data as a tile and a traffic light, and what each would have flagged |
 | Be honest about the alarm rate | "How often would it have fired?": the four rules replayed over the past from forecasts that had no later data |
-| Not every metric deserves one | An invented monthly-attrition example (View menu) where a tile and a traffic light flag units that did not change, and the tests it fails |
+| Make the comparison for the reader | The staffing chart plots agents spare or short (rostered − required) around zero, not two levels to subtract by eye |
 | Parameters instead of "show me the numbers" | Handle time, shrinkage, service level and roster can be changed; the risk is recomputed in the browser |
 
 ## How it works
@@ -122,26 +122,18 @@ that turns amber when a week is 20% above the previous four-week average. It cou
 would have flagged next to what the limits flagged. These rules are not tuned to fail; the page
 says some red arrows are right and that the tile cannot tell which.
 
-### An HR example: monthly attrition
-
-`src/model/attrition.js` re-creates the figures in "Dashboards without decisions": 24 units, a
-steady 1.0% monthly leaving rate, two units whose rate doubles in the last three months. Over 40
-simulated years the traffic light raises about 5.4 false flags a month against about 0.1 for the
-control rule (Marritt reports 5.7 and 0.1 over 2,000 portfolios); both find the two real
-changes. The example also says why the metric fails his first test: the data move monthly and
-the decision recurs quarterly, so the right output is a scheduled report. It exists because a
-live shift board is the rare case and most readers' dashboards are not.
-
 ### Staffing
 
 Erlang C for one pooled queue, sized for the busiest hour of the day. The roster for a day is
 fixed 14 days ahead at the 90th percentile of the forecast made then. The board compares that
-roster with today's forecast and reports the chance that the requirement exceeds it. Handle
+roster with today's forecast and reports the chance that the requirement exceeds it. The chart
+shows the gap itself, agents spare or short at the busiest hour, on one scale centred on zero:
+drawn as two levels, the weekday–weekend difference was the most visible thing on it. Handle
 time, service level and shrinkage are illustrative assumptions, not NYC 311's figures.
 
 That roster is a stand-in: the model's own forecast from 14 days earlier, so the rule measures
 how far the forecast has moved since then rather than a real roster's margin. The reader can
-enter their own roster for the next seven days (below the staffing chart); the risk, the rule
+enter their own roster for the next seven days (below the two charts); the risk, the rule
 and the lead story recompute from it.
 
 ### Look
@@ -214,13 +206,13 @@ refreshes, with rule-based sentences labelled as such.
 ## Layout
 
 ```
-src/model/        the model, the rules, the facts, the template sentences, the history replay, the tile comparison and the HR example (shared by pipeline and page)
+src/model/        the model, the rules, the facts, the template sentences, the history replay, and the tile comparison (shared by pipeline and page)
 src/components/   the page
 src/worker/       the in-browser fit
 pipeline/         fetch, forecast ledger, analysis, statement writing and checks, scenarios
 public/data/      board.json, scenarios, audit records (what the page reads)
 data/ledger.json  as-of forecasts behind the control limits and the track record
-tests/            model recovery, calibration, Erlang C, rules, statement checks, history, comparison, HR example
+tests/            model recovery, calibration, Erlang C, rules, statement checks, history, comparison
 docs/             design contract and metric definitions
 ```
 

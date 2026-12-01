@@ -29,7 +29,7 @@ thresholds and staffing figures are illustrative because no real team owns this 
 
 1. **Orient** — header: what is counted, data to which day, which day is being planned.
 2. **Assess** — status band: one sentence, and four rules each marked Clear or Fired with its evidence.
-3. **Compare** — daily calls against the range expected the day before; required agents against rostered agents.
+3. **Compare** — daily calls against the range expected the day before; agents spare or short against the roster.
 4. **Investigate** — 7-day totals for all calls and each topic; select a panel for its numbers; tables behind every chart.
 5. **Act, or decide no action is needed** — a fired rule shows who responds, by when, and how.
 
@@ -50,6 +50,7 @@ and a map from each requirement to the part of the board that shows it, with jum
 | Topic calls | Calls by `inquiry_name` | The 24 highest-volume topics of the last 91 days whose 5th-percentile daily volume over a year is at least 20 | as 7-day total | A topic with no rows on a day that has data counts as zero for that day |
 | Agents required | Erlang C agents on the phones for the busiest hour ÷ (1 − shrinkage) | Per day; busiest-hour share from the last 8 weeks by day type | Agents rostered | Assumptions: 5-minute handle time, 80% answered in 30 s, 30% shrinkage. Not NYC 311's figures |
 | Agents rostered | Agents required at the 90th percentile of the forecast made 14 days before the day | Per day | — | Illustrative roster rule; moves with the assumptions |
+| Agents spare or short | Agents rostered − agents required, at the required quantiles (5%↔95% and 25%↔75% swap ends) | Per day, next 7 days | Zero: the roster exactly covers the need | The comparison made for the reader: the two levels side by side made the weekday–weekend difference the most visible feature |
 | Shortfall risk | P(agents required > agents rostered), including the small chance of an exceptional day | Per day, next 7 days | Action threshold 25% (illustrative) | Printed as a whole percent; "under 1%" / "over 99%" at the ends |
 | Topic limits | Predictive range of a topic's 7 days, widened (Sidak) for the 24 topics checked together | Per topic, 7 days ahead | as 7-day total | The panel as a whole has the 0.27% false-flag chance of a single series; no seasonal term |
 | Rule history | Days on which each rule would have fired, replayed from the ledger over the last 180 days (topics: 114) | Per past run day | Nominal rates: 0.3% for the day and week rules | Today's assumptions and profile used for every past day |
@@ -63,12 +64,11 @@ Disclosure: the data describe calls, not people. No individual employee or calle
 |---|---|---|---|---|---|
 | Primary | Do I need to act? | Four rules: fired or clear | Sentence + rule list | First thing read at the huddle | Each fired rule shows response, responder, deadline |
 | Primary | Was the latest day unusual, and what is expected next? | Calls vs expected range | Range bars with dots; forecast as bars only | Largest panel: 51 days need the width | Tooltip, keyboard, table |
-| Primary | Does the roster fit? | Required agents (range) vs rostered | Interval bars with a roster marker, risk as text | Beside the volume chart: same days continue | Assumption controls, table |
+| Primary | Does the roster fit? | Agents spare or short (range) around zero; agents rostered as a number | Interval bars on a shared scale centred on zero, short side tinted; risk meter | Beside the volume chart: same days continue | Table; assumption controls full width below both charts, because they change the lead story too |
 | Supporting | Has anything shifted over a week, and where? | 7-day totals vs expected range | Small multiples, flagged panels emphasised | Full width below | Selecting a panel opens its chart and table in place, directly under that panel's row and joined to it like a tab; Escape or Close returns focus to the panel |
 | Supporting | Why limits, not tiles? | Tile and traffic-light flags against limit flags, same data | Tile mock-up, two strips of days, two bars | Below the topics: the comparison Marritt asks for | Table of flagged days |
 | Reference | How often would it have said "act"? | Days fired per rule, replayed | Table and notes | Before the reference cards | Dates of fired days |
 | Reference | What happens when a rule fires? Can I trust the sentences and the model? | Routine, audit, track record | Three cards | Below the fold: read once, then on demand | Audit JSON, model details |
-| Separate view | Does an HR metric deserve a dashboard? | Invented monthly attrition, 24 units | Tile, control chart, small multiples, paired bars | Reached from the View menu; the same argument on the common case | New draw of invented data |
 
 Controls: demo tools (view, statements, theme) sit in the small edition line, not in
 the planner's reading path. Statements have three arms: as published (machine-written when the
@@ -82,7 +82,7 @@ screen, dimmed, so numbers never mix two states.
 
 The chance of a shortfall is the number the decision turns on, so it has its own encoding:
 a meter on a shared 0–100% scale with the action threshold as a reference line, beside the
-required-versus-rostered comparison on a shared agents scale.
+agents spare or short on one shared scale centred on zero.
 
 ## Design direction
 
@@ -94,7 +94,7 @@ required-versus-rostered comparison on a shared agents scale.
 ## Visual roles
 
 - Surfaces: sheet, cream band, raised (tooltips, inputs). Ink: primary, secondary, muted. Rules: strong (section), hairline (column, grid).
-- Data: recorded calls (dark dot), expected range (light bar with capped ends), middle half (darker bar), roster (ink marker), meter fill and track for the chance of a shortfall.
+- Data: recorded calls (dark dot), expected range (light bar with capped ends), middle half (darker bar), zero line (the roster exactly covers the need), meter fill and track for the chance of a shortfall.
 - Status: alert (outside range / act), watch (over-rostered, incomplete, stale, reader's own settings), ok. Always with a word and a shape; never used for data identity.
 - Type: six sizes in rem (label, small, body, standfirst, headline, verdict), so the reader's text-size setting applies; chart margins scale with it. Tabular figures in tables and axes.
 - Shape: one 3px radius for controls and notices; sections have none.

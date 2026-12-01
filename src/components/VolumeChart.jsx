@@ -157,7 +157,7 @@ export default function VolumeChart({ pastDays, forecast, asOf, planningDay, out
                 <g>
                   <path d={`M${x0} ${yb + 5}V${yb}H${x1}V${yb + 5}`} fill="none" stroke="var(--ink-2)" strokeWidth="1" />
                   {!planRight && (
-                    <text className="lbl-2 halo" x={x1 + 2} y={31 * k} textAnchor="end">
+                    <text className="lbl-2 halo" x={x0 - 4} y={31 * k} textAnchor="end">
                       {hasToday ? 'to today: data not yet published' : 'data not yet published'}
                     </text>
                   )}

@@ -22,15 +22,15 @@ const IDEAS = [
   ['Control limits, not traffic lights', 'Every day is judged against the range the model expected the day before.', 'Daily calls', 'vol-h'],
   ['A forecast only as a band', 'The bars after the line are forecast ranges; no line is drawn to second-guess.', 'Daily calls', 'vol-h'],
   ['A sentence the chart visibly supports', 'Machine-written from numbers computed in code, checked by code, labelled and logged.', 'How the statements are written', 'audit-h'],
+  ['The comparison made for the reader', 'The staffing chart plots agents spare or short against the roster, so nobody has to subtract two bars by eye.', 'Staffing', 'staff-h'],
   ['The ordinary dashboard, for comparison', 'The same data as a tile and a traffic light, and what each would have flagged.', 'The comparison', 'contrast-h'],
   ['How often it would have said “act”', 'The four rules replayed over the past, from forecasts that had no later data.', 'How often would it have fired?', 'history-h'],
   ['Test whether it changes decisions', 'Machine-written, rule-based or no statements, and invented scenarios, for a read–judge–decide test.', 'Test it before you trust it', 'test-h'],
   ['A model you can check', 'The Bayesian model is fitted again in your browser and compared with the published forecast.', 'Is the forecast any good?', 'model-h'],
-  ['A metric that should not get a dashboard', 'Monthly attrition on invented data: tiles against control limits, and the tests it fails.', 'The HR example', null, 'attrition'],
 ];
 
 /** The story behind the board, for visitors: why it exists and where each idea shows up. */
-export function IdeaInBrief({ live, setView }) {
+export function IdeaInBrief({ live }) {
   return (
     <section className="idea" aria-labelledby="idea-h">
       <div className="idea-story">
@@ -68,11 +68,11 @@ export function IdeaInBrief({ live, setView }) {
       <div className="idea-map">
         <p className="kicker">Where each idea shows up</p>
         <ul>
-          {IDEAS.map(([idea, how, where, id, view]) => (
+          {IDEAS.map(([idea, how, where, id]) => (
             <li key={idea}>
               <span className="i-name">{idea}</span>
               <span className="i-how">{how}</span>
-              <button className="btn link" type="button" onClick={() => (view ? setView(view) : jumpTo(id))}>{where} {view ? '→' : '↓'}</button>
+              <button className="btn link" type="button" onClick={() => jumpTo(id)}>{where} ↓</button>
             </li>
           ))}
         </ul>
@@ -303,7 +303,6 @@ export function Notes({ board, base, scenarios, setView, stmt, setStmt }) {
             {scenarios.map((sc) => (
               <li key={sc.id}><button className="btn link" type="button" onClick={() => setView(sc.id)}>{sc.title.charAt(0).toUpperCase() + sc.title.slice(1)}</button> — {sc.summary}</li>
             ))}
-            <li><button className="btn link" type="button" onClick={() => setView('attrition')}>Monthly attrition</button> — an HR metric that fails the tests: tiles and traffic lights against control limits.</li>
             {!live && <li><button className="btn link" type="button" onClick={() => setView('live')}>Back to live data</button></li>}
           </ul>
         </section>
@@ -334,7 +333,7 @@ export function HistoryCard({ history: h }) {
   return (
     <section className="history" aria-labelledby="history-h">
       <p className="kicker">Reference · how often would it have fired?</p>
-      <h2 id="history-h">
+      <h2 className="headline" id="history-h">
         Replayed over the last {h.any.tested} days, the board would have said “Action needed” on {h.any.fired} of them, in {h.any.episodes} {h.any.episodes === 1 ? 'stretch' : 'stretches'}.
         {' '}On the other {h.any.tested - h.any.fired} it would have been quiet.
       </h2>

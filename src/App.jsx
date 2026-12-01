@@ -4,11 +4,10 @@ import { addDays, diffDays, fmtDay } from './model/calendar.js';
 import { staffingOutlook, evaluateSignals, buildFacts, huddleStatus } from './model/board.js';
 import { templateStatements } from './model/statements.js';
 import VolumeChart from './components/VolumeChart.jsx';
-import StaffingPanel, { SERVICE_LEVELS } from './components/StaffingPanel.jsx';
+import StaffingPanel, { Assumptions, SERVICE_LEVELS } from './components/StaffingPanel.jsx';
 import TopicsGrid from './components/TopicsGrid.jsx';
 import StatusBand, { Byline } from './components/StatusBand.jsx';
 import ContrastPanel from './components/ContrastPanel.jsx';
-import AttritionDemo from './components/AttritionDemo.jsx';
 import { RoutineCard, AuditCard, ModelCard, Notes, IdeaInBrief, HistoryCard } from './components/Cards.jsx';
 import { jumpTo } from './lib/ui.jsx';
 
@@ -33,7 +32,7 @@ const readHash = () => {
 // What each chart is, in plain words. Shown as the title when statements are off.
 const NEUTRAL = {
   volume_title: 'Daily calls and the range expected the day before',
-  staffing_title: 'Agents required and agents rostered over the next days',
+  staffing_title: 'Agents spare or short against the roster over the next days',
   topics_title: '7-day call totals: all calls and the highest-volume topics',
 };
 
@@ -92,7 +91,6 @@ export default function App() {
 
   // ---- load the board (live or an invented-data scenario)
   useEffect(() => {
-    if (view === 'attrition') return undefined;   // the HR example is self-contained: no board to load
     let cancelled = false;
     setError(null);
     const url = view === 'live' ? `${BASE}data/board.json` : `${BASE}data/scenarios/${view}.json`;
@@ -107,7 +105,7 @@ export default function App() {
 
   // ---- fit the model in a worker: same code, same seed as the pipeline
   useEffect(() => {
-    if (!board || !fitCfg || view === 'attrition') return undefined;
+    if (!board || !fitCfg) return undefined;
     if (workerRef.current) workerRef.current.terminate();
     const worker = new Worker(new URL('./worker/fit.worker.js', import.meta.url), { type: 'module' });
     workerRef.current = worker;
@@ -187,7 +185,6 @@ export default function App() {
       <select value={view} onChange={(e) => setView(e.target.value)}>
         <option value="live">Live data</option>
         {scenarios.map((s) => <option key={s.id} value={s.id}>Invented: {s.title}</option>)}
-        <option value="attrition">Invented HR example: monthly attrition</option>
       </select>
     </label>
   );
@@ -198,9 +195,6 @@ export default function App() {
       </select>
     </label>
   );
-  if (view === 'attrition') {
-    return <div className="wrap"><AttritionDemo tools={<>{viewSelect}{themeSelect}</>} goLive={() => setView('live')} /></div>;
-  }
 
   if (error) {
     return (
@@ -327,15 +321,14 @@ export default function App() {
             {showStatements && <p className="kicker">Staffing · next {board.staffing.outlook.length} days</p>}
             <h2 className="headline" id="staff-h">{title('staffing_title')}</h2>
             {byline('staffing_title')}
-            <p className="chart-sub">Agents needed at the busiest hour against a roster fixed two weeks ahead, and the chance that the roster falls short.</p>
+            <p className="chart-sub">How many agents a roster fixed two weeks ahead leaves spare (right of zero) or short (left of zero) at the busiest hour, and the chance that it falls short.</p>
             <StaffingPanel
               outlook={live.outlook} planningDay={board.planningDay} lockedFrom={board.staffing.lockedFrom}
-              params={params} setParams={setParams} defaults={defaults}
               ready={!!fitted} busy={busy} threshold={board.staffing.rules.shortfallProb}
-              published={board.staffing.outlook}
             />
           </section>
         </div>
+        <Assumptions params={params} setParams={setParams} defaults={defaults} ready={!!fitted} published={board.staffing.outlook} />
 
         <section className="story" aria-labelledby="topics-h">
           {showStatements && <p className="kicker">7-day totals · all calls and {board.topics.length} topics</p>}
@@ -350,9 +343,8 @@ export default function App() {
         <ContrastPanel board={board} />
 
         <div className="reference">
-          <IdeaInBrief live={isLive} setView={setView} />
-          <p className="kicker ref-kicker">Reference · how this board works</p>
-          {board.history && <HistoryCard history={board.history} />}
+          <IdeaInBrief live={isLive} />
+          {board.history ? <HistoryCard history={board.history} /> : <p className="kicker ref-kicker">Reference · how this board works</p>}
           <div className="ref-cols">
             <RoutineCard routine={board.routine} hs={hs} />
             <AuditCard narrative={board.narrative} facts={board.facts} base={BASE} id="audit" />

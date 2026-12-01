@@ -1,6 +1,6 @@
 // Tests for what was added after the first review: the ordinary-dashboard comparison, the
 // replayed history of the rules, the family-wise topic limits, the own-roster option, the
-// statement checks for fired rules, the huddle timing, and the HR attrition example.
+// statement checks for fired rules, and the huddle timing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +13,6 @@ import { staffingOutlook, huddleStatus, whatFired, HUDDLE_TIME } from '../src/mo
 import { templateStatements } from '../src/model/statements.js';
 import { ruleHistory, episodesOf } from '../src/model/history.js';
 import { dayContrast, weekContrast, contrastSentence } from '../src/model/contrast.js';
-import { simulateAttrition, judge, MONTHS, UNITS } from '../src/model/attrition.js';
 import { familyLimits } from '../pipeline/fit-worker.mjs';
 import { validateStatements } from '../pipeline/narrate.mjs';
 
@@ -226,27 +225,4 @@ test('whatFired gives a key figure for each kind of rule', () => {
   const s = whatFired('staffing', ctx);
   assert.equal(s.key, '80%');
   assert.ok(s.text.includes('too large'), s.text);
-});
-
-// ---- the HR attrition example ---------------------------------------------------------
-test('attrition example: reproducible, shaped as described, and the traffic light cries wolf far more than the control rule', () => {
-  const a = simulateAttrition(3), b = simulateAttrition(3), c = simulateAttrition(4);
-  assert.deepEqual(a.units[0].leavers, b.units[0].leavers);
-  assert.notDeepEqual(a.units[0].leavers, c.units[0].leavers);
-  assert.equal(a.units.length, UNITS);
-  assert.ok(a.units.every((u) => u.leavers.length === MONTHS));
-  assert.equal(a.units.filter((u) => u.realChange).length, 2);
-  let light = 0, control = 0, lightReal = 0, controlReal = 0;
-  const N = 40;
-  for (let seed = 1; seed <= N; seed++) {
-    const j = judge(simulateAttrition(seed));
-    light += j.lightFalsePerMonth; control += j.controlFalsePerMonth;
-    lightReal += j.lightFoundReal; controlReal += j.controlFoundReal;
-  }
-  light /= N; control /= N;
-  // Marritt reports 5.7 against 0.1 false flags a month over 2,000 simulated portfolios
-  assert.ok(light > 4 && light < 7, `traffic light ${light}`);
-  assert.ok(control < 0.4, `control rule ${control}`);
-  assert.ok(controlReal / N > 1.6, `the control rule finds the real changes (${controlReal / N} of 2)`);
-  assert.ok(lightReal / N > 1.6, `and so does the traffic light (${lightReal / N} of 2): the difference is the false flags`);
 });

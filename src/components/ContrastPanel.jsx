@@ -111,8 +111,8 @@ export default function ContrastPanel({ board, id = 'contrast-h' }) {
           Weekly totals for all calls and {w.series - 1} topics, {w.windows / w.series} weeks each ({w.windows} series-weeks), upward movement only:
         </p>
         <div className="bars" role="img" aria-label={`Traffic light amber ${w.amber} of ${w.windows} series-weeks; control limits above their upper limit ${w.limitsAbove}.`}>
-          <div className="bar-row"><span>Traffic light amber</span><i style={{ width: `${(100 * w.amber) / maxBar}%` }} className="amber" /><b className="num">{w.amber}</b></div>
-          <div className="bar-row"><span>Above the upper control limit</span><i style={{ width: `${(100 * w.limitsAbove) / maxBar}%` }} className="lim" /><b className="num">{w.limitsAbove}</b></div>
+          <div className="bar-row"><span>Traffic light amber</span><span className="bar-track"><i style={{ width: `${(100 * w.amber) / maxBar}%` }} className="amber" /><b className="num">{w.amber}</b></span></div>
+          <div className="bar-row"><span>Above the upper control limit</span><span className="bar-track"><i style={{ width: `${(100 * w.limitsAbove) / maxBar}%` }} className="lim" /><b className="num">{w.limitsAbove}</b></span></div>
         </div>
         <p className="small">
           Of the {w.amber} amber weeks, {w.both} were also above the control limit. A real shift is caught by both; the traffic light also turns amber on weeks that stayed
