@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULTS, WIDER_PRIORS } from './model/config.js';
 import { addDays, diffDays, fmtDay } from './model/calendar.js';
-import { staffingOutlook, evaluateSignals, buildFacts, huddleStatus } from './model/board.js';
+import { staffingOutlook, evaluateSignals, buildFacts, huddleStatus, volumeWindow } from './model/board.js';
 import { templateStatements } from './model/statements.js';
 import VolumeChart from './components/VolumeChart.jsx';
 import StaffingPanel, { Assumptions, SERVICE_LEVELS } from './components/StaffingPanel.jsx';
@@ -20,13 +20,15 @@ const storeAboutHidden = () => { try { window.localStorage.setItem(ABOUT_KEY, '1
 const BASE = import.meta.env.BASE_URL;
 const nyToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const withYear = (iso) => `${fmtDay(iso)} ${iso.slice(0, 4)}`;
+const CASES = { quiet: 'A', jump: 'B', rise: 'C' };
 
 // statements: 'written' = as published (machine-written when the run used the language model),
 // 'rules' = the rule-based sentences for the same facts (the control arm of the test), 'off'.
 const readHash = () => {
   const q = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const st = q.get('statements');
-  return { view: q.get('view') || 'live', stmt: st === 'off' ? 'off' : st === 'rules' ? 'rules' : 'written' };
+  const view = Object.keys(CASES).find((id) => CASES[id] === q.get('case')) || q.get('view') || 'live';
+  return { view, stmt: st === 'off' ? 'off' : st === 'rules' ? 'rules' : 'written' };
 };
 
 // What each chart is, in plain words. Shown as the title when statements are off.
@@ -68,7 +70,8 @@ export default function App() {
   // ---- view state in the URL, so a test scenario can be shared as a link
   useEffect(() => {
     const q = new URLSearchParams();
-    if (view !== 'live') q.set('view', view);
+    if (CASES[view]) q.set('case', CASES[view]);
+    else if (view !== 'live') q.set('view', view);
     if (stmt !== 'written') q.set('statements', stmt);
     const hash = q.toString();
     window.history.replaceState(null, '', hash ? `#${hash}` : window.location.pathname + window.location.search);
@@ -86,7 +89,7 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    getJson(`${BASE}data/scenarios/index.json`).then(setScenarios).catch(() => setScenarios([]));
+    getJson(`${BASE}data/scenarios/index.json`).then((items) => setScenarios(items.map((s) => ({ ...s, label: `Case ${CASES[s.id] || s.id}` })))).catch(() => setScenarios([]));
   }, []);
 
   // ---- load the board (live or an invented-data scenario)
@@ -114,14 +117,18 @@ export default function App() {
     // While a new fit runs, keep the previous one for this board on screen (dimmed),
     // so the numbers never fall back to a different state halfway through.
     setFit((f) => ({ status: 'running', fraction: 0, result: f.boardId === boardId ? f.result : null, boardId }));
+    const showPublished = (message) => {
+      setFit({ status: 'error', message, result: null, boardId });
+      setParams(defaultsOf(board));
+    };
     worker.onmessage = (ev) => {
       const m = ev.data;
       if (m.id !== id) return;
       if (m.type === 'progress') setFit((f) => (f.status === 'running' ? { ...f, fraction: m.fraction } : f));
       else if (m.type === 'done') setFit({ status: 'done', result: m, boardId });
-      else if (m.type === 'error') setFit({ status: 'error', message: m.message, result: null, boardId });
+      else if (m.type === 'error') showPublished(m.message);
     };
-    worker.onerror = (e) => setFit({ status: 'error', message: e.message || 'the worker failed to start.', result: null, boardId });
+    worker.onerror = (e) => showPublished(e.message || 'the worker failed to start.');
     worker.postMessage({
       id,
       series: board.series,
@@ -135,7 +142,7 @@ export default function App() {
       rules: board.staffing.rules,
     });
     return () => worker.terminate();
-  }, [board, fitCfg, view]);
+  }, [board, fitCfg]);
 
   const defaultCfg = useMemo(() => (board ? { seed: board.model.sampler.seed } : null), [board]);
   const fitted = board && fit.boardId === idOf(board) ? fit.result : null;
@@ -152,21 +159,24 @@ export default function App() {
     const day = board.pastDays[board.pastDays.length - 1];
     const week = board.weeks.blocks[board.weeks.blocks.length - 1];
     const signals = evaluateSignals({ day, week, outlook, topics: board.topics });
-    const outside = board.pastDays.filter((d) => d.status === 'above' || d.status === 'below');
     const nextDay = forecast.find((f) => f.date === board.planningDay) || null;
     const facts = buildFacts({
       asOf: board.asOf, planningDay: board.planningDay, day, week,
-      pastWindow: { days: board.pastDays.length, outside }, nextDay, outlook, topics: board.topics, signals, rules: board.staffing.rules,
+      pastWindow: volumeWindow(board.pastDays), nextDay, outlook, topics: board.topics, signals, rules: board.staffing.rules,
     });
     // A published sentence stays only while the facts it was written from are still the facts on screen.
-    const same = JSON.stringify(facts.staffing) === JSON.stringify(board.facts.staffing)
-      && facts.overall === board.facts.overall
-      && JSON.stringify(facts.triggered_rules) === JSON.stringify(board.facts.triggered_rules);
+    const same = (key) => JSON.stringify(facts[key]) === JSON.stringify(board.facts[key]);
+    const changedKeys = {
+      headline: !same('overall') || !same('triggered_rules') || !same('staffing') || !same('incomplete_checks'),
+      staffing_title: !same('staffing'),
+      topics_title: !same('topics') || facts.volume.last_7_days_status !== board.facts.volume.last_7_days_status,
+      volume_title: !same('volume'),
+    };
     const published = board.narrative.statements;
     const tpl = templateStatements(facts);
     // 'rules' shows the rule-based sentences for the facts on screen: the control arm of the test.
-    const statements = stmt === 'rules' ? tpl : same ? published : { ...published, headline: tpl.headline, staffing_title: tpl.staffing_title };
-    return { forecast, outlook, signals, facts, statements, changed: !same };
+    const statements = Object.fromEntries(Object.keys(tpl).map((key) => [key, stmt === 'rules' || changedKeys[key] ? tpl[key] : published[key]]));
+    return { forecast, outlook, signals, facts, statements, changedKeys, changed: Object.values(changedKeys).some(Boolean) };
   }, [board, params, fitted, stmt]);
 
   const verification = useMemo(() => {
@@ -182,15 +192,15 @@ export default function App() {
 
   const viewSelect = (
     <label>View
-      <select value={view} onChange={(e) => setView(e.target.value)}>
+      <select aria-label="View" value={view} onChange={(e) => setView(e.target.value)}>
         <option value="live">Live data</option>
-        {scenarios.map((s) => <option key={s.id} value={s.id}>Invented: {s.title}</option>)}
+        {scenarios.map((s) => <option key={s.id} value={s.id}>Invented · {s.label}</option>)}
       </select>
     </label>
   );
   const themeSelect = (
     <label>Theme
-      <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+      <select aria-label="Theme" value={theme} onChange={(e) => setTheme(e.target.value)}>
         <option value="light">Light</option><option value="dark">Dark</option><option value="auto">Auto (system)</option>
       </select>
     </label>
@@ -204,13 +214,13 @@ export default function App() {
       </div></div>
     );
   }
-  if (!board || !live || !params || !fitCfg) return <div className="wrap"><div className="loading" role="status">Loading the board…</div></div>;
+  if (!board || (board.scenario?.id || 'live') !== view || !live || !params || !fitCfg) return <div className="wrap"><div className="loading" role="status">Loading the board…</div></div>;
 
   const isLive = board.mode === 'live';
   // "Today" is the reader's real date on the live board, and the scenario's own date on invented data.
   const today = isLive ? nyToday() : board.runDate;
-  const stale = isLive && diffDays(today, board.planningDay) > 0;
-  const lagDays = Math.max(0, Math.min(diffDays(today, board.asOf), board.forecast.length));
+  const stale = isLive && today > board.runDate;
+  const lagDays = Math.max(0, Math.min(diffDays(board.runDate, board.asOf), board.forecast.length));
   const lastForecastDay = addDays(board.planningDay, board.staffing.outlook.length - 1);
   const defaults = defaultsOf(board);
   const busy = fit.status === 'running' && !!fitted;
@@ -222,8 +232,8 @@ export default function App() {
   if (params.sl !== defaults.sl) changes.push(`service level ${params.sl.replace('/', '% in ')} s`);
   if (params.rosterOwn) changes.push('your own roster');
   if (params.rosterAdjust !== 0) changes.push(`roster ${params.rosterAdjust > 0 ? '+' : '−'}${Math.abs(params.rosterAdjust)} agents`);
-  if (fitCfg.seed !== defaultCfg.seed) changes.push(`model seed ${fitCfg.seed}`);
-  if (fitCfg.priors !== 'default') changes.push('wider priors');
+  if (fit.status !== 'error' && fitCfg.seed !== defaultCfg.seed) changes.push(`model seed ${fitCfg.seed}`);
+  if (fit.status !== 'error' && fitCfg.priors !== 'default') changes.push('wider priors');
   const resetAll = () => {
     setParams(defaults);
     if (fitCfg.seed !== defaultCfg.seed || fitCfg.priors !== 'default') setFitCfg({ seed: defaultCfg.seed, priors: 'default', nonce: (fitCfg.nonce || 0) + 1 });
@@ -231,9 +241,9 @@ export default function App() {
 
   const title = (key) => (showStatements ? live.statements[key] : NEUTRAL[key]);
   // who wrote what: the rules arm is always rule-based; a changed setting makes the affected sentences rule-based too
-  const prov = stmt === 'rules' ? 'template' : live.changed ? 'custom' : board.narrative.source;
+  const prov = stmt === 'rules' ? 'template' : live.changedKeys.headline ? 'custom' : board.narrative.source;
   const byline = (key) => (showStatements
-    ? <Byline narrative={board.narrative} provenance={stmt === 'rules' ? 'template' : live.changed && key === 'staffing_title' ? 'custom' : board.narrative.source} />
+    ? <Byline narrative={board.narrative} provenance={stmt === 'rules' ? 'template' : live.changedKeys[key] ? 'custom' : board.narrative.source} />
     : null);
   const hs = isLive ? huddleStatus(board.generatedAt, board.runDate) : null;
   const publishedLabel = board.narrative.source === 'llm' ? 'Machine-written' : 'Rule-based (published)';
@@ -256,7 +266,7 @@ export default function App() {
             <span>Demo tools</span>
             {viewSelect}
             <label>Statements
-              <select value={stmt} onChange={(e) => setStmt(e.target.value)}>
+              <select aria-label="Statements" value={stmt} onChange={(e) => setStmt(e.target.value)}>
                 <option value="written">{publishedLabel}</option>
                 <option value="rules">Rule-based, same facts</option>
                 <option value="off">Off</option>
@@ -270,7 +280,7 @@ export default function App() {
       {!aboutHidden && (
         <div className="about-strip">
           <span>
-            <b>What is this?</b> A working example of a people-analytics dashboard built to Andrew Marritt’s criteria for the few dashboards worth having, on live NYC 311 data.
+            <b>Staffing demo.</b> At the daily huddle, the planner decides whether to change peak-hour cover. {isLive ? 'Call counts come from NYC 311. The roster and rules are illustrative.' : 'This edition uses invented calls and staffing figures.'}
           </span>
           <button className="btn link" type="button" onClick={() => jumpTo('idea-h')}>Read the idea in brief ↓</button>
           <button className="btn link hide" type="button" onClick={() => { setAboutHidden(true); storeAboutHidden(); }} aria-label="Hide this introduction">Hide</button>
@@ -279,13 +289,13 @@ export default function App() {
 
       {!isLive && (
         <div className="notice" role="note">
-          <span><b>Invented data.</b> Scenario “{board.scenario.title}”: {board.scenario.summary} A fixed test case for usability sessions; the dates and numbers are fictional.</span>
+          <span><b>Case {CASES[view] || view} · invented data.</b> Read this edition as the planner at the {fmtDay(board.runDate)} huddle.</span>
           <button className="btn" type="button" onClick={() => setView('live')}>Back to live data</button>
         </div>
       )}
       {stale && (
         <div className="notice" role="alert">
-          <span><b>Out of date.</b> This board was last refreshed on {fmtDay(board.runDate)} with data to {fmtDay(board.asOf)}; its planning day has passed. Do not use it for today’s roster.</span>
+          <span><b>Past edition.</b> These figures belong to the {fmtDay(board.runDate)} huddle. A newer edition is needed for today’s planning decision.</span>
         </div>
       )}
       {hs && hs.late && !stale && (
@@ -300,35 +310,41 @@ export default function App() {
         </div>
       )}
 
+      {fit.status === 'error' && fit.boardId === idOf(board) && (
+        <div className="notice" role="status"><span><b>Published figures shown.</b> The browser could not refit the model. Roster edits are unavailable.</span>
+          <button type="button" className="btn link" onClick={() => jumpTo('model-h')}>View model details</button>
+        </div>
+      )}
       <main className="fade" key={idOf(board)}>
-        <StatusBand board={board} live={live} statement={live.statements.headline} provenance={prov} showStatements={showStatements} onHow={goAudit} />
+        <StatusBand board={board} live={live} statement={live.statements.headline} provenance={prov} showStatements={showStatements} onHow={goAudit} stale={stale}
+          serviceLevel={SERVICE_LEVELS.find((s) => s.key === (fitted ? params.sl : defaults.sl))} />
 
         <div className="columns">
+          <section className="story" aria-labelledby="staff-h">
+            {showStatements && <p className="kicker">Staffing · next {board.staffing.outlook.length} days</p>}
+            <h2 className="headline" id="staff-h">{title('staffing_title')}</h2>
+            {byline('staffing_title')}
+            <p className="chart-sub">At the busiest hour, the range shows how many agents may be spare or short on an ordinary day. The shortfall risk also allows for exceptional demand.</p>
+            <StaffingPanel
+              outlook={live.outlook} planningDay={board.planningDay} lockedFrom={board.staffing.lockedFrom}
+              ready={!!fitted} busy={busy} threshold={board.staffing.rules.shortfallProb}
+            />
+          </section>
+
           <section className="story" aria-labelledby="vol-h">
             {showStatements && <p className="kicker">Daily calls · six weeks and the forecast</p>}
             <h2 className="headline" id="vol-h">{title('volume_title')}</h2>
             {byline('volume_title')}
             <p className="chart-sub">
               Each bar is the range expected for that day from the data up to the day before. Bars after the line are forecasts to {fmtDay(lastForecastDay)}, made from data to {fmtDay(board.asOf)}
-              {lagDays > 0 ? `; the bracket marks the ${lagDays === 1 ? 'day' : `${lagDays} days`} already here whose data is not yet published.` : '.'}
+              {lagDays > 0 ? `; the bracket marks the ${lagDays === 1 ? 'day' : `${lagDays} days`} pending when this edition was prepared.` : '.'}
             </p>
             <div className={busy ? 'busy' : undefined}>
-              <VolumeChart pastDays={board.pastDays} forecast={live.forecast} asOf={board.asOf} planningDay={board.planningDay} outlookDays={board.staffing.outlook.length} today={today} />
+              <VolumeChart pastDays={board.pastDays} forecast={live.forecast} asOf={board.asOf} planningDay={board.planningDay} outlookDays={board.staffing.outlook.length} today={board.runDate} />
             </div>
           </section>
-
-          <section className="story" aria-labelledby="staff-h">
-            {showStatements && <p className="kicker">Staffing · next {board.staffing.outlook.length} days</p>}
-            <h2 className="headline" id="staff-h">{title('staffing_title')}</h2>
-            {byline('staffing_title')}
-            <p className="chart-sub">How many agents a roster fixed two weeks ahead leaves spare (right of zero) or short (left of zero) at the busiest hour, and the chance that it falls short.</p>
-            <StaffingPanel
-              outlook={live.outlook} planningDay={board.planningDay} lockedFrom={board.staffing.lockedFrom}
-              ready={!!fitted} busy={busy} threshold={board.staffing.rules.shortfallProb}
-            />
-          </section>
         </div>
-        <Assumptions params={params} setParams={setParams} defaults={defaults} ready={!!fitted} published={board.staffing.outlook} />
+        <Assumptions params={params} setParams={setParams} defaults={defaults} ready={!!fitted} fitFailed={fit.status === 'error'} outlook={live.outlook} />
 
         <section className="story" aria-labelledby="topics-h">
           {showStatements && <p className="kicker">7-day totals · all calls and {board.topics.length} topics</p>}

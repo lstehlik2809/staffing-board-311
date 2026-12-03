@@ -151,7 +151,7 @@ h1, h2, h3, p { margin: 0; }
 .ear.right { text-align: right; }
 @media (max-width: 720px) {
   .masthead { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .masthead h1 { grid-column: 1 / -1; grid-row: 1; text-align: left; font-size: 1.625rem; }
+  .masthead h1 { grid-column: 1 / -1; grid-row: 1; text-align: left; white-space: normal; font-size: 1.625rem; }
 }
 .edition {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4);
@@ -168,6 +168,11 @@ select, .btn {
   transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
 }
 .edition select { min-height: 26px; padding: 2px 6px; font-size: var(--fs-label); }
+@media (max-width: 520px) {
+  .edition .tools { min-width: 0; max-width: 100%; margin-left: 0; }
+  .edition label { max-width: 100%; }
+  .edition select { min-width: 0; }
+}
 .btn:hover, select:hover { border-color: var(--muted); }
 .btn:active { transform: translateY(1px); }
 .btn.link { border: 0; background: none; padding: 0; min-height: 0; text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 2px; }
@@ -185,7 +190,7 @@ select, .btn {
 
 /* ---- the sheet: sections divided by rules and space, not boxes ---- */
 .story { padding: var(--s4) 0 var(--s5); border-top: 1px solid var(--rule-strong); min-width: 0; }
-.columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); margin-top: var(--s5); }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); margin-top: var(--s5); }
 .columns > .story + .story { padding-left: var(--s5); margin-left: var(--s5); border-left: 1px solid var(--rule); }
 @media (max-width: 1080px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
@@ -204,6 +209,12 @@ select, .btn {
 .verdict { font-family: var(--serif); font-size: var(--fs-hero); line-height: 1.02; font-weight: 700; letter-spacing: -0.02em; margin-top: var(--s2); font-variant-numeric: lining-nums; }
 .verdict.is-ok { color: var(--ok); }
 .verdict.is-alert { color: var(--alert); }
+.verdict.is-watch, .rules .state.partial, .unknown-icon { color: var(--watch); }
+.unknown-icon { font-weight: 700; text-align: center; }
+.decision-evidence { margin: var(--s2) 0 var(--s1); max-width: 46em; }
+.decision-source { color: var(--ink-2); font-size: var(--fs-small); }
+.huddle-note { border-top: 1px solid var(--rule); padding-top: var(--s3); margin-top: var(--s3); }
+.huddle-note .standfirst { margin-top: var(--s1); font-size: var(--fs-body); }
 .standfirst { font-family: var(--serif); font-size: var(--fs-lede); line-height: 1.35; margin-top: var(--s2); max-width: 34em; font-variant-numeric: lining-nums; text-wrap: pretty; }
 .byline { margin-top: var(--s2); font-size: var(--fs-label); color: var(--muted); }
 .byline svg { vertical-align: -1px; margin-right: 4px; }
@@ -230,6 +241,8 @@ select, .btn {
 .chart { position: relative; margin-top: 6px; }
 .chart-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .chart-scroll > .chart { min-width: 660px; }
+.staff-scroll { overflow-x: auto; }
+.staff-scroll > .chart { min-width: 20rem; }
 .chart svg { display: block; width: 100%; overflow: visible; }
 .chart text { font-family: var(--sans); fill: var(--muted); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
 .chart text.lbl { fill: var(--ink); font-weight: 600; paint-order: stroke; stroke: var(--page); stroke-width: 3px; stroke-linejoin: round; }
@@ -415,7 +428,7 @@ details pre { margin: var(--s2) 0 0; padding: 10px 12px; background: var(--band)
 .bar-row { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: var(--s2); font-size: var(--fs-small); padding: 3px 0; }
 .bar-track { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .bar-track i { flex: none; }
-.bar-row i { display: block; height: 14px; border-radius: 2px; min-width: 2px; }
+.bar-row i { display: block; height: 14px; border-radius: 2px; }
 .bar-row i.amber { background: var(--watch); opacity: 0.8; }
 .bar-row i.lim { background: var(--range-cap); }
 .bar-row b { font-variant-numeric: tabular-nums; }

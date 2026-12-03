@@ -5,7 +5,7 @@ import { DEFAULTS, PROBS, TOPIC_PROBS, Q, MODEL_VERSION } from '../src/model/con
 import { fitModel, prepareSeries, drawsOf, CLASS_LABELS } from '../src/model/gibbs.js';
 import { summarise } from '../src/model/predict.js';
 import { addDays, dateRange, diffDays, holidayOn, dow, FEATURES } from '../src/model/calendar.js';
-import { forecastDays, outlookBasis, staffingOutlook, evaluateSignals, buildFacts, statusVs, converged, ROUTINE } from '../src/model/board.js';
+import { forecastDays, outlookBasis, staffingOutlook, evaluateSignals, buildFacts, statusVs, converged, volumeWindow, ROUTINE } from '../src/model/board.js';
 import { templateStatements } from '../src/model/statements.js';
 import { ruleHistory } from '../src/model/history.js';
 import { runFits } from './pool.mjs';
@@ -246,10 +246,9 @@ export async function analyze(input) {
 
   // ---- rules, facts, template statements ------------------------------------------
   const signals = evaluateSignals({ day, week, outlook, topics });
-  const outside = pastDays.filter((d) => d.status === 'above' || d.status === 'below');
   const nextDay = forecast.find((f) => f.date === planningDay) || null;
   const facts = buildFacts({
-    asOf, planningDay, day, week, pastWindow: { days: pastDays.length, outside }, nextDay, outlook, topics, signals, rules: D.rules,
+    asOf, planningDay, day, week, pastWindow: volumeWindow(pastDays), nextDay, outlook, topics, signals, rules: D.rules,
   });
 
   // ---- how often each rule would have fired, replayed from the ledger -----------------

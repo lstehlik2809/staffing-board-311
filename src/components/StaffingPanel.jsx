@@ -89,6 +89,7 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, ready,
         <span><SwatchMid /> Middle half</span>
         <span><SwatchRoster /> 0: the roster exactly covers the need</span>
       </div>
+      <div className="staff-scroll">
       <div
         className={`chart chart-focus${busy ? ' busy' : ''}`} ref={ref} tabIndex={0} role="group" onKeyDown={onKey} onBlur={() => setActive(null)}
         aria-label="Agents spare or short against the roster, and the chance of a shortfall, for the next days. Use the up and down arrow keys to read each day; a table view follows the chart."
@@ -97,8 +98,7 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, ready,
           <svg height={height} role="img" aria-label="For each of the next days: the agents rostered, the range of agents spare (positive) or short (negative) at the busiest hour, and the chance that the roster falls short, with the action threshold marked.">
             <text x={0} y={12 * k} textAnchor="start">Day</text>
             {!narrow && <text x={dayW + rosW - 10} y={12 * k} textAnchor="end">Rostered</text>}
-            {x(0) - 5 - 46 * k > left && <text x={x(0) - 5} y={12 * k} textAnchor="end">← short</text>}
-            <text x={x(0) + 5} y={12 * k} textAnchor="start">spare →</text>
+            <text x={left} y={12 * k} textAnchor="start">Spare / short</text>
             <text x={rx0} y={12 * k} textAnchor="start">{narrow ? 'Shortfall risk' : 'Chance of shortfall'}</text>
             {/* the short side of the scale, lightly tinted */}
             {x(0) > left && <rect x={left} y={TOP} width={x(0) - left} height={bottom - TOP} fill="var(--alert-bg)" fillOpacity="0.45" />}
@@ -142,7 +142,7 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, ready,
                   {p != null && (
                     <rect className="slide" x={rx0} y={cy - 4} width={Math.max(p > 0.004 ? 2 : 0, rx(p) - rx0)} height={8} rx="2" fill={flagged ? 'var(--alert)' : 'var(--range-cap)'} />
                   )}
-                  <text className="lbl" x={rx0 + riskW + pctW - 4} y={cy + 4} textAnchor="end">{p == null ? '—' : fmtProb(p)}</text>
+                  <text className="lbl" x={rx0 + riskW + pctW - 4} y={cy + 4} textAnchor="end">{p == null ? '—' : fmtProb(p, threshold).replace('under ', '<').replace('over ', '>')}</text>
                   {!narrow && (
                     <foreignObject x={rx0 + riskW + pctW + 8} y={cy - 10 * k} width={statusW - 8} height={20 * k}>
                       <div style={{ fontSize: '0.8125rem', lineHeight: 1.5, whiteSpace: 'nowrap' }}><StaffStatus row={r} /></div>
@@ -160,7 +160,7 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, ready,
         {a && (
           <Tooltip x={Math.min(aS ? x((aS.q25 + aS.q75) / 2) : left, width * 0.45)} y={TOP + (active + 1) * ROW} width={width}>
             <div className="t-head">{fmtDay(a.date)}{a.date === planningDay ? ' · planning day' : ''}</div>
-            <div><span className="t-val num">{a.shortfallProb == null ? '—' : fmtProb(a.shortfallProb)}</span> chance the roster falls short</div>
+            <div><span className="t-val num">{a.shortfallProb == null ? '—' : fmtProb(a.shortfallProb, threshold)}</span> chance the roster falls short</div>
             <dl>
               <dt>Agents rostered</dt><dd>{a.rostered == null ? '—' : fmtInt(a.rostered)}</dd>
               <dt>Agents required (90%)</dt><dd>{fmtRange(a.required.q05, a.required.q95)}</dd>
@@ -176,6 +176,7 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, ready,
             <div className="t-note"><StaffStatus row={a} /></div>
           </Tooltip>
         )}
+      </div>
       </div>
       <button className="btn link small" type="button" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable} style={{ marginTop: 6 }}>
         {showTable ? 'Hide table' : 'Show these numbers as a table'}
@@ -194,7 +195,7 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, ready,
                   <td>{r.rostered == null ? '—' : fmtInt(r.rostered)}</td>
                   <td>{fmtRange(r.required.q05, r.required.q95)}</td>
                   <td>{spares[i] ? fmtSignedRange(spares[i].q05, spares[i].q95) : '—'}</td>
-                  <td>{r.shortfallProb == null ? '—' : fmtProb(r.shortfallProb)}</td>
+                  <td>{r.shortfallProb == null ? '—' : fmtProb(r.shortfallProb, threshold)}</td>
                   <td>{fmtRange(r.calls[0], r.calls[4])}</td>
                   <td className="txt"><StaffStatus row={r} /></td>
                 </tr>
@@ -211,17 +212,16 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, ready,
  * The staffing assumptions and the reader's own roster. Shown full width under the two
  * charts, because they change the lead story as well as the staffing chart.
  */
-export function Assumptions({ params, setParams, defaults, ready, published }) {
+export function Assumptions({ params, setParams, defaults, ready, fitFailed, outlook }) {
   const isDefault = params.ahtSec === defaults.ahtSec && params.shrinkage === defaults.shrinkage
     && params.sl === defaults.sl && params.rosterAdjust === 0 && !params.rosterOwn;
   return (
       <section className="assume" aria-labelledby="assume-h">
         <h3 id="assume-h">Staffing assumptions you can change</h3>
         <p className="hint">
-          Illustrative, not NYC 311’s own figures. They turn calls into agents; the chance of a shortfall barely moves with
-          them, because the published roster is a stand-in built from the same assumptions: the model’s own 90th percentile
-          of the forecast made 14 days earlier. Enter your own roster below to test the rule against real numbers. Changes
-          here change the lead story as well as the staffing chart.
+          The stand-in roster uses the 90th percentile of the call forecast made 14 days earlier. Changing handle time or
+          shrinkage changes both staffing need and that stand-in. Enter a fixed roster below to see how those assumptions
+          affect risk against the agents actually scheduled.
         </p>
         <div className="assume-grid">
           <div className="field">
@@ -246,19 +246,20 @@ export function Assumptions({ params, setParams, defaults, ready, published }) {
               onChange={(e) => setParams({ ...params, rosterAdjust: +e.target.value })} />
           </div>
         </div>
-        <details className="own-roster" open={!!params.rosterOwn}>
+        <details className="own-roster">
           <summary>Use your own roster instead of the stand-in</summary>
-          <p className="hint">Agents you have rostered for the busiest hour of each day. The chance of a shortfall, the rule and the lead story recompute from them.</p>
+          <p className="hint">Enter agents scheduled for each day’s busiest hour. A blank uses that day’s stand-in where available. Zero means nobody is rostered. The adjustment above applies to every day.</p>
           <div className="roster-grid">
-            {(published || []).map((r) => (
+            {outlook.map((r) => (
               <label key={r.date}>{fmtDay(r.date)}
-                <input type="number" inputMode="numeric" min="1" max="999" disabled={!ready}
-                  value={params.rosterOwn && params.rosterOwn[r.date] != null ? params.rosterOwn[r.date] : (r.rostered == null ? '' : r.rostered)}
+                <input type="number" inputMode="numeric" min="0" max="999" disabled={!ready}
+                  placeholder={r.standIn != null ? String(r.standIn) : !ready && r.rostered != null ? String(r.rostered) : 'No stand-in'}
+                  value={params.rosterOwn?.[r.date] ?? ''}
                   onChange={(e) => {
-                    const v = Math.round(+e.target.value);
-                    if (!(v >= 1)) return;
-                    const base = params.rosterOwn || Object.fromEntries(published.filter((x) => x.rostered != null).map((x) => [x.date, x.rostered]));
-                    setParams({ ...params, rosterOwn: { ...base, [r.date]: Math.min(999, v) } });
+                    const own = { ...params.rosterOwn };
+                    if (e.target.value === '') delete own[r.date];
+                    else own[r.date] = Math.min(999, Math.max(0, Math.round(e.target.valueAsNumber)));
+                    setParams({ ...params, rosterOwn: Object.keys(own).length ? own : null });
                   }} />
               </label>
             ))}
@@ -266,7 +267,7 @@ export function Assumptions({ params, setParams, defaults, ready, published }) {
           {params.rosterOwn && <p className="small" style={{ marginTop: 6 }}><button className="btn link" type="button" onClick={() => setParams({ ...params, rosterOwn: null })}>Back to the stand-in roster</button></p>}
         </details>
         <p className="small" style={{ marginTop: 8 }}>
-          {!ready && 'Controls unlock when the model has finished fitting in your browser. '}
+          {!ready && (fitFailed ? 'The browser fit failed. The published assumptions are shown.' : 'Controls unlock when the model has finished fitting in your browser. ')}
           {!isDefault && (
             <button className="btn link" type="button" onClick={() => setParams({ ...defaults, rosterAdjust: 0, rosterOwn: null })}>Reset to the published assumptions</button>
           )}

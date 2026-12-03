@@ -28,8 +28,8 @@ thresholds and staffing figures are illustrative because no real team owns this 
 ## Reading journey
 
 1. **Orient** — header: what is counted, data to which day, which day is being planned.
-2. **Assess** — status band: one sentence, and four rules each marked Clear or Fired with its evidence.
-3. **Compare** — daily calls against the range expected the day before; agents spare or short against the roster.
+2. **Assess** — the lead gives the planning-day peak-hour decision, current roster, shortfall probability, service target and action threshold. The four huddle checks alongside it can trigger separate investigations. Missing counts, expected ranges or rosters make a check incomplete. A known breach still fires when other items are unavailable.
+3. **Compare** — the seven-day staffing outlook comes first, followed by observed daily calls and the expected ranges. The staffing range describes ordinary demand. Shortfall probability includes exceptional demand.
 4. **Investigate** — 7-day totals for all calls and each topic; select a panel for its numbers; tables behind every chart.
 5. **Act, or decide no action is needed** — a fired rule shows who responds, by when, and how.
 
@@ -52,7 +52,7 @@ and a map from each requirement to the part of the board that shows it, with jum
 | Agents rostered | Agents required at the 90th percentile of the forecast made 14 days before the day | Per day | — | Illustrative roster rule; moves with the assumptions |
 | Agents spare or short | Agents rostered − agents required, at the required quantiles (5%↔95% and 25%↔75% swap ends) | Per day, next 7 days | Zero: the roster exactly covers the need | The comparison made for the reader: the two levels side by side made the weekday–weekend difference the most visible feature |
 | Shortfall risk | P(agents required > agents rostered), including the small chance of an exceptional day | Per day, next 7 days | Action threshold 25% (illustrative) | Printed as a whole percent; "under 1%" / "over 99%" at the ends |
-| Topic limits | Predictive range of a topic's 7 days, widened (Sidak) for the 24 topics checked together | Per topic, 7 days ahead | as 7-day total | The panel as a whole has the 0.27% false-flag chance of a single series; no seasonal term |
+| Topic limits | Predictive range of a topic's 7 days, widened (Sidak) for the 24 topics checked together | Per topic, 7 days ahead | as 7-day total | The nominal panel-wide false-flag target is 0.27% under independent, calibrated topic forecasts. Topics can share events and the model has no seasonal term. |
 | Rule history | Days on which each rule would have fired, replayed from the ledger over the last 180 days (topics: 114) | Per past run day | Nominal rates: 0.3% for the day and week rules | Today's assumptions and profile used for every past day |
 | Ordinary tile / traffic light | Red at ±10% against the same weekday last week; amber when a week is 20% above the previous 4-week average | Per day / per 7 days | the control limits on the same data | Marritt's own example rules; counts only days both ways could judge |
 
@@ -62,8 +62,8 @@ Disclosure: the data describe calls, not people. No individual employee or calle
 
 | Priority | User question | Measure + comparator | Visual | Why here | Detail |
 |---|---|---|---|---|---|
-| Primary | Do I need to act? | Four rules: fired or clear | Sentence + rule list | First thing read at the huddle | Each fired rule shows response, responder, deadline |
-| Primary | Was the latest day unusual, and what is expected next? | Calls vs expected range | Range bars with dots; forecast as bars only | Largest panel: 51 days need the width | Tooltip, keyboard, table |
+| Primary | What cover should the planner arrange? What else needs attention? | Planning-day roster against the shortfall and surplus rules, plus four huddle checks | Dated decision with risk, roster source and checks | The primary decision can differ from the response to an unusual day | Fired checks link to the relevant evidence and name the owner, response and deadline |
+| Primary | Was the latest day unusual, and what is expected next? | Calls vs expected range | Range bars with dots; forecast as bars only | Beside the roster on desktop and below it on mobile | Tooltip, keyboard, table |
 | Primary | Does the roster fit? | Agents spare or short (range) around zero; agents rostered as a number | Interval bars on a shared scale centred on zero, short side tinted; risk meter | Beside the volume chart: same days continue | Table; assumption controls full width below both charts, because they change the lead story too |
 | Supporting | Has anything shifted over a week, and where? | 7-day totals vs expected range | Small multiples, flagged panels emphasised | Full width below | Selecting a panel opens its chart and table in place, directly under that panel's row and joined to it like a tab; Escape or Close returns focus to the panel |
 | Supporting | Why limits, not tiles? | Tile and traffic-light flags against limit flags, same data | Tile mock-up, two strips of days, two bars | Below the topics: the comparison Marritt asks for | Table of flagged days |
@@ -104,10 +104,12 @@ agents spare or short on one shared scale centred on zero.
 1. State what the board monitors and which day is being planned.
 2. Read the calls on the latest day.
 3. Say whether that day was unusual, and point to the evidence.
-4. Say what, if anything, to do before tomorrow, and who does it.
+4. Give tomorrow’s peak-hour roster and identify any separate investigation, responder and deadline.
 5. Find the exact 7-day total for one topic and return to the overview.
 6. Say what limits trust in the numbers.
 
-Not yet run with representative users. Run it three ways with different people: machine-written
-statements, rule-based statements for the same facts, and none. If the first two answer the same,
-the language model adds nothing here.
+Participant links use neutral case IDs. The case descriptions sit in the facilitator notes.
+The computed roster decision, chart values and rule outcomes are identical across the three statement settings.
+For Case B the planner keeps 138 agents and investigates the daily and topic signals. In Case C the planner
+needs 10 more agents for Friday’s peak hour. Compare the decisions and explanations from different readers
+assigned the same case. Representative practitioners have yet to run this test.

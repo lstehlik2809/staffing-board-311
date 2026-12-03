@@ -32,7 +32,7 @@ export function dayContrast({ series, pastDays }) {
     const judged = change != null && (d.status === 'within' || d.status === 'above' || d.status === 'below');
     return {
       date: d.date, calls: d.calls, prev, change, judged, holiday: d.holiday,
-      tile: judged && Math.abs(change) >= TILE.change,
+      tile: judged && Math.abs(d.calls - prev) * 100 >= prev * (TILE.change * 100),
       limits: judged && (d.status === 'above' || d.status === 'below'),
     };
   });
@@ -75,10 +75,10 @@ const pct = (n) => `${Math.abs(Math.round(n * 100))}%`;
 /** A plain sentence, written by code, that says what the comparison shows. */
 export function contrastSentence(d, w) {
   const days = d.days === 0 ? null
-    : `In the last ${d.days} days a tile that turns red at ${TILE.label} would have flagged ${d.tile}; the control limits flagged ${d.limits}.`;
+    : `A 10% change rule flagged ${d.tile} of ${d.days} comparable days. The expected range flagged ${d.limits}.`;
   const weeks = w.windows === 0 ? null
-    : `Across ${w.series} series over the last ${w.windows / w.series} weeks, a traffic light would have turned amber ${times(w.amber)}; the control limits flagged ${times(w.limitsAbove)}.`;
-  return [days, weeks].filter(Boolean).join(' ');
+    : `Across ${w.windows} comparable weekly totals, the traffic light turned amber ${times(w.amber)}. ${w.limitsAbove} exceeded the upper limit.`;
+  return [days, weeks].filter(Boolean).join(' ') || 'No comparable days or weekly totals in this edition.';
 }
 
 export { pct as pctAbs };

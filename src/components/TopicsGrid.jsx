@@ -110,7 +110,7 @@ const Mini = React.forwardRef(function Mini({ item, kind, open, controls, onTogg
   const latest = item.blocks[item.blocks.length - 1];
   return (
     <button
-      ref={btnRef} type="button" className={`mini ${kind}${flagged ? ' flag' : kind === 'total' ? '' : ' quiet'}`}
+      ref={btnRef} id={`topic-${encodeURIComponent(item.name)}`} type="button" className={`mini ${kind}${flagged ? ' flag' : kind === 'total' ? '' : ' quiet'}`}
       aria-expanded={open} aria-controls={open ? controls : undefined} onClick={onToggle}
     >
       <span className="m-top">

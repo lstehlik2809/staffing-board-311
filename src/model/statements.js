@@ -24,6 +24,11 @@ export function staffingTitle(f) {
   const s = f.staffing;
   if (!s.highest_shortfall_risk) return `No roster is on file for the next ${f.outlook_days} days, so the roster cannot be compared with the forecast.`;
   const h = s.highest_shortfall_risk;
+  const missing = s.days.filter((d) => d.shortfall_risk == null).length;
+  if (missing) {
+    const assessed = f.outlook_days - missing;
+    return `Rosters available for ${assessed} of ${f.outlook_days} days. Highest shortfall risk ${h.shortfall_risk} on ${h.day}. ${s.days_with_shortfall_risk} at or above the ${s.action_threshold} threshold, ${s.days_over_rostered} over-rostered.`;
+  }
   if (s.days_with_shortfall_risk > 0) {
     return `Shortfall risk reaches ${h.shortfall_risk} on ${h.day}: ${s.days_at_or_above_threshold_phrase} ${plural(s.days_with_shortfall_risk, 'is', 'are')} at or above the ${s.action_threshold} action threshold.`;
   }
@@ -39,15 +44,19 @@ export function topicsTitle(f) {
   const weekPart = v.last_7_days_total == null
     ? 'The last 7 days include a day with no usable record, so their total cannot be judged.'
     : `All calls over the last 7 days: ${v.last_7_days_total}, ${v.last_7_days_status}${v.last_7_days_expected_range ? ` (${v.last_7_days_expected_range})` : ''}.`;
+  const coverage = t.topics_assessed == null ? '' : ` Expected ranges and counts are available for ${t.topics_assessed} of ${t.topics_tracked} topics.`;
+  if (!t.topics_tracked) return `${weekPart} No topics available to assess.`;
+  if (t.topics_outside_expected_range === 0 && coverage) return `${weekPart}${coverage}${t.topics_assessed ? ' All assessed topics are within range.' : ''}`;
   if (t.topics_outside_expected_range === 0) {
     return `${weekPart} All ${t.topics_tracked} topics are within their expected ranges.`;
   }
   const shown = t.outside.slice(0, 3).map((o) => `${o.topic} (${o.last_7_days_calls} calls, ${o.status}; expected ${o.expected_range})`);
   const more = t.outside.length > 3 ? ` and ${t.outside.length - 3} more` : '';
-  return `${weekPart} ${t.topics_outside_expected_range} of ${t.topics_tracked} topics ${plural(t.topics_outside_expected_range, 'is', 'are')} outside the expected range: ${listNames(shown)}${more}.`;
+  return `${weekPart} ${t.topics_outside_expected_range} of ${t.topics_assessed ?? t.topics_tracked} assessed topics ${plural(t.topics_outside_expected_range, 'is', 'are')} outside the expected range: ${listNames(shown)}${more}.${coverage}`;
 }
 
 export function headline(f) {
+  if (f.overall === 'assessment_incomplete') return `Assessment incomplete. No rule fired on the available evidence. Check the missing inputs before clearing the huddle.`;
   if (f.overall === 'no_rule_triggered') {
     // Evidence, not just the verdict: the day's count, then the roster's margin (or the week's total).
     const v = f.volume;
@@ -63,7 +72,7 @@ export function headline(f) {
   // What fired, with its key number, then who responds: the board lists the full response beside each rule.
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const parts = f.triggered_rules.map((r) => `${cap(r.what_fired)} (${r.responder}).`);
-  return `Action needed: ${parts.join(' ')}`;
+  return `Action needed: ${parts.join(' ')}${f.incomplete_checks?.length ? ' Some checks also have missing inputs.' : ''}`;
 }
 
 export function templateStatements(f) {

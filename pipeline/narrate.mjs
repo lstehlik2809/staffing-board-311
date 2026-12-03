@@ -6,6 +6,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { writeJson, readJson, log } from './lib.mjs';
+import { templateStatements } from '../src/model/statements.js';
 
 // gpt-6.1-terra rather than gpt-6.2-sol: in a 2026-11-26 comparison on the board's
 // own fact sets (12 runs each) both passed every check first time and wrote
@@ -65,6 +66,10 @@ const LIMITS = { headline: 60, volume_title: 40, staffing_title: 30, topics_titl
 
 /** Code-side checks of a set of statements against the facts. Returns violations. */
 export function validateStatements(st, facts) {
+  if (facts.incomplete_checks?.length) {
+    return Object.entries(templateStatements(facts)).filter(([key, value]) => st?.[key] !== value)
+      .map(([key]) => `${key}: incomplete checks require the coverage-aware rule-based statement`);
+  }
   const problems = [];
   const allowed = new Set(collectStrings(facts).flatMap(numberTokens));
   for (const key of Object.keys(LIMITS)) {
@@ -205,7 +210,9 @@ export async function narrate(facts, templates, { useLlm, auditDir, auditId, con
 
   const attempts = [];
   let published = null;
-  if (!useLlm) {
+  if (facts.incomplete_checks?.length) {
+    published = { source: 'template', reason: 'One or more checks have incomplete inputs. The coverage is reported directly by the rules.', statements: templates };
+  } else if (!useLlm) {
     published = { source: 'template', reason: 'Run without the language model (--no-llm).', statements: templates };
   } else if (!process.env.OPENAI_API_KEY) {
     published = { source: 'template', reason: 'OPENAI_API_KEY is not set.', statements: templates };

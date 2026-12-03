@@ -45,11 +45,15 @@ export function IdeaInBrief({ live }) {
           stated, the text is labelled, and someone tests whether it changes decisions.
         </p>
         <p>
-          This board is a working example of all of it. It answers one question for a contact-centre planner: does
+          This board applies those ideas to one question for a contact-centre planner. Does
           tomorrow’s roster still fit the forecast? Shift staffing is one of the few people-related uses where Marritt thinks
           a live display can pay off, because demand changes faster than the roster decision, and a quiet board is a good
           outcome.
         </p>
+        <p><b>To try this with your team,</b> bring the planner’s actual peak-hour roster and a record of calls offered,
+          including calls abandoned before answer. Check arrivals by time of day, handle time and time off the phones.
+          Agree how much shortfall risk justifies calling in cover while someone can still change the shift.
+          Replay that rule on past shifts and compare its recommendations with queues, service levels and overtime.</p>
         <p className="idea-note">
           {live
             ? 'It runs every day on live NYC 311 call data, but it is a demonstration: NYC 311 does not use it, and the routine, thresholds and staffing assumptions are illustrative.'
@@ -238,14 +242,14 @@ export function ModelCard({ board, fit, fitCfg, setFitCfg, verification, default
           so those days do not widen the range expected of ordinary days. Fitted by a Gibbs sampler
           ({board.model.sampler.chains} chains, {fmtInt(board.model.sampler.draws)} draws each after {board.model.sampler.warmup} warm-up).
         </p>
-        <table className="data">
+        <div className="table-scroll"><table className="data">
           <thead><tr><th>Quantity</th><th>Median</th><th>90% interval</th></tr></thead>
           <tbody>
             {(res ? res.params : board.posterior.params).map((p) => (
               <tr key={p.key}><td>{p.label}</td><td>{p.q50.toFixed(3)}</td><td>{p.q05.toFixed(3)} to {p.q95.toFixed(3)}</td></tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         <p className="small" style={{ marginTop: 8 }}>
           Effects are on the log scale: −0.10 is about 10% fewer calls than a Monday. Priors: effects Normal(0, 1); noise variances Inverse-Gamma(2, 0.005);
           daily drift Inverse-Gamma(50, 0.005), informative on purpose; share of exceptional days Beta(50, 950), informative on purpose.
@@ -272,13 +276,13 @@ export function Notes({ board, base, scenarios, setView, stmt, setStmt }) {
             </ul>
           ) : (
             <ul className="plain">
-              <li><b>Invented data.</b> {board.scenario.description} Nothing here describes NYC 311.</li>
+              <li><b>Invented data.</b> This fixed practice case uses a fictional contact centre and planning date.</li>
             </ul>
           )}
           <ul className="plain">
             <li><b>Expected range.</b> Where 99.7% of ordinary days should fall according to the model, given data up to the day before: the equivalent of three-sigma control limits. An ordinary day lands outside about once in 370 days. Days that are not ordinary (holidays and their eves, an election, weather) are what the rule exists to catch, so the rate at which it has actually fired is higher: see “How often would it have fired?”.</li>
             <li><b>Middle half.</b> The central 50% of that range. No forecast line is drawn: the forecast is a range.</li>
-            <li><b>Topics.</b> The {board.topics.length} highest-volume call topics of the last 13 weeks that are answered every day of the week (at least 20 calls on a quiet day). Their 7-day totals are judged against the range expected a week earlier. Because {board.topics.length} topics are checked every day, each topic’s limits are widened so that the whole panel, not each topic, has the 0.27% chance of a false flag that a single series has; judged one by one, chance alone would flag a topic on about 1 day in 16. The model has no seasonal term, so topics with a season (heating complaints from autumn) can still fire when the season starts.</li>
+            <li><b>Topics.</b> The board tracks the {board.topics.length} highest-volume eligible topics over the last 13 weeks. For each, the fifth percentile of daily volume over a year must reach 20 calls. Their weekly totals are judged against forecasts made before the week began. The model widens the limits for multiple comparisons. Its 0.27% panel-wide target assumes independent, well-calibrated topic forecasts. Shared events and seasonal demand can change the observed alert rate.</li>
             <li><b>Staffing.</b> One pooled queue, sized by Erlang C for the busiest hour of the day ({(board.staffing.peakShare.weekday * 100).toFixed(1)}% of a weekday’s calls). Rosters are fixed {board.staffing.assumptions.lockDays} days ahead at the 90th percentile of the forecast made then: a stand-in for a real roster, which you can replace with your own below the chart. Handle time, service level, shrinkage and the 25% action threshold are assumptions, not NYC 311’s figures.</li>
             <li><b>Not causes.</b> The board says when a number is outside its expected range. It does not say why.</li>
           </ul>
@@ -289,27 +293,30 @@ export function Notes({ board, base, scenarios, setView, stmt, setStmt }) {
           <ol>
             <li><b>Read.</b> How many calls were there on the latest day?</li>
             <li><b>Judge.</b> Is that unusual? What makes you say so?</li>
-            <li><b>Decide.</b> What will you do differently because of this screen?</li>
+            <li><b>Decide.</b> How many agents would you roster for the planning day? What else needs attention, who owns it and by when?</li>
           </ol>
           <p style={{ marginTop: 8 }}>
             Before: what were you doing when you reached for it? After: what do you do next? Silence at “decide” is the finding.
             Run it with different people on each version, so nobody has seen the answer: the{' '}
             <button className="btn link" type="button" onClick={() => setStmt('written')}>published statements</button>, the{' '}
             <button className="btn link" type="button" onClick={() => setStmt('rules')}>rule-based sentences for the same facts</button> (if the two give the same answers, the language model adds nothing), and{' '}
-            <button className="btn link" type="button" onClick={() => setStmt('off')}>no statements</button> (the rule list and charts only).
-            Use invented data so nobody argues about the numbers:
+            <button className="btn link" type="button" onClick={() => setStmt('off')}>no statements</button>. The roster recommendation and rule outcomes stay visible in all three versions.
+            Give each reader the same case. Record their staffing decision and any separate follow-up before discussing the answer.
           </p>
           <ul className="plain">
             {scenarios.map((sc) => (
-              <li key={sc.id}><button className="btn link" type="button" onClick={() => setView(sc.id)}>{sc.title.charAt(0).toUpperCase() + sc.title.slice(1)}</button> — {sc.summary}</li>
+              <li key={sc.id}><button className="btn link" type="button" onClick={() => { setView(sc.id); window.scrollTo(0, 0); }}>{sc.label}</button></li>
             ))}
             {!live && <li><button className="btn link" type="button" onClick={() => setView('live')}>Back to live data</button></li>}
           </ul>
+          <details><summary>Facilitator notes · open after the decision</summary>
+            <ul className="plain">{scenarios.map((sc) => <li key={sc.id}><b>{sc.label}.</b> {sc.summary.charAt(0).toUpperCase() + sc.summary.slice(1)}</li>)}</ul>
+          </details>
         </section>
       </div>
       <p className="colophon">
         Model {board.model.version} · built {nyTime(board.generatedAt)} New York time ·{' '}
-        <a href={`${base}data/${live ? 'board.json' : `scenarios/${board.scenario.id}.json`}`}>every number on this page as JSON</a>
+        <a href={`${base}data/${live ? 'board.json' : `scenarios/${board.scenario.id}.json`}`}>published edition data (JSON)</a>
         {' '}· set in Newsreader and Public Sans
       </p>
     </>
@@ -334,13 +341,12 @@ export function HistoryCard({ history: h }) {
     <section className="history" aria-labelledby="history-h">
       <p className="kicker">Reference · how often would it have fired?</p>
       <h2 className="headline" id="history-h">
-        Replayed over the last {h.any.tested} days, the board would have said “Action needed” on {h.any.fired} of them, in {h.any.episodes} {h.any.episodes === 1 ? 'stretch' : 'stretches'}.
-        {' '}On the other {h.any.tested - h.any.fired} it would have been quiet.
+        At least one rule fired on {h.any.fired} of {h.any.tested} fully assessed days, in {h.any.episodes} {h.any.episodes === 1 ? 'stretch' : 'stretches'}.
       </h2>
       <p className="byline">Counted by code from the forecast ledger; no language model.</p>
       <p className="lede" style={{ marginTop: 8, maxWidth: '60em' }}>
-        A display that says “No action needed” today is only believable if the reader can see how often it says the opposite. Each past day is judged exactly as the
-        live board judges today: with limits from a forecast that had no data from that day or later, on a board published {h.lag} days after its data.
+        From {fmtDay(h.from)} to {fmtDay(h.to)}, the replay used forecasts available at each decision and a publication lag of {h.lag} days.
+        The final row counts only days with enough information for all four rules.
       </p>
       <div style={{ overflowX: 'auto' }}>
         <table className="data">
@@ -363,13 +369,12 @@ export function HistoryCard({ history: h }) {
       <ul className="plain notes">
         <li>
           The day rule fired on {day.fired} of {day.tested} days ({shareOf(day.fired, day.tested)}). If every day were ordinary it would fire on about 0.3%.
-          The excess is days that are not ordinary, which is what the rule is for, but a rate far above that would mean the limits are too narrow. Read the
+          Extra flags can reflect unusual events, incomplete records or limits that fit poorly. Read the
           fired days with the calendar in hand{day.dates.length ? `: ${day.dates.slice(-8).map(fmtDay).join(', ')}` : ''}.
         </li>
         <li>
           The topic rule checks {h.topicFlags.windows && R.topics.tested ? Math.round(h.topicFlags.windows / R.topics.tested) : '24'} topics every day. {h.topicFlags.flagged} of {fmtInt(h.topicFlags.windows)} topic-weeks
-          fell outside their widened limits ({shareOf(h.topicFlags.flagged, h.topicFlags.windows)}; a single series would be 0.27%). Without the widening, chance alone would flag a topic on
-          about 1 day in 16.
+          fell outside their widened limits ({shareOf(h.topicFlags.flagged, h.topicFlags.windows)}). The topic-rule row counts days on which any assessed topic crossed its limit.
         </li>
         <li>
           The staffing rule is replayed with today’s assumptions and today’s intraday profile for every past day, and a stand-in roster built the way the published one is.

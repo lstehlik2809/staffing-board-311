@@ -8,7 +8,7 @@ import { holidayOn, isAfterHoliday, featureIdx, addDays, dateRange, dow, FEATURE
 import { fitModel, prepareSeries, drawsOf, dayClass } from '../src/model/gibbs.js';
 import { components, cdf, quantileLog, quantilesCount, exceedProb, simulateSums, quantileSorted, summarise, normCdf } from '../src/model/predict.js';
 import { erlangC, serviceLevel, agentsOnPhones, rosterFor, capacityCalls } from '../src/model/staffing.js';
-import { statusVs, outlookBasis, staffingOutlook, evaluateSignals, buildFacts } from '../src/model/board.js';
+import { statusVs, outlookBasis, staffingOutlook, evaluateSignals, buildFacts, volumeWindow } from '../src/model/board.js';
 import { templateStatements } from '../src/model/statements.js';
 import { DEFAULTS, PROBS, Q } from '../src/model/config.js';
 import { validateStatements } from '../pipeline/narrate.mjs';
@@ -204,7 +204,7 @@ test('statement checks: templates pass; a wrong number, a wrong verdict or a cau
   const rebuilt = buildFacts({
     asOf: board.asOf, planningDay: board.planningDay,
     day: board.pastDays.at(-1), week: board.weeks.blocks.at(-1),
-    pastWindow: { days: board.pastDays.length, outside: board.pastDays.filter((d) => d.status === 'above' || d.status === 'below') },
+    pastWindow: volumeWindow(board.pastDays),
     nextDay: board.forecast.find((f) => f.date === board.planningDay), outlook: board.staffing.outlook,
     topics: board.topics, signals: board.signals, rules: board.staffing.rules,
   });
@@ -275,8 +275,29 @@ test('facts and template sentences hold up when the day, the week and the roster
     nextDay: null, outlook, topics: b.topics, signals, rules: b.staffing.rules,
   });
   assert.equal(facts.volume.last_7_days_total, null, 'a week with a missing day has no total, not "0"');
+  assert.equal(facts.overall, 'assessment_incomplete');
+  assert.deepEqual(signals.filter((s) => s.incomplete).map((s) => s.id), ['staffing', 'day', 'week']);
   assert.ok(!/incomplete the|no_limits/.test(JSON.stringify(facts)), 'status phrases are words, not codes');
   const tpl = templateStatements(facts);
   for (const [k, s] of Object.entries(tpl)) assert.ok(!/null|undefined|NaN/.test(s), `${k} prints a missing value: ${s}`);
   assert.deepEqual(validateStatements(tpl, facts), []);
+});
+
+test('a known signal survives incomplete coverage and unchecked topics are never called within range', () => {
+  const b = loadBoard();
+  const day = { ...b.pastDays.at(-1), status: 'above' }, week = b.weeks.blocks.at(-1);
+  const topics = [{ ...b.topics[0], status: 'no_limits' }];
+  const outlook = b.staffing.outlook.map((r, i) => i ? r : { ...r, status: 'no_roster', rostered: null, shortfallProb: null });
+  const signals = evaluateSignals({ day, week, outlook, topics });
+  const facts = buildFacts({ asOf: b.asOf, planningDay: b.planningDay, day, week, nextDay: null,
+    pastWindow: volumeWindow([day, { status: 'incomplete' }]), outlook, topics, signals, rules: b.staffing.rules });
+  assert.equal(facts.overall, 'rules_triggered');
+  assert.ok(facts.incomplete_checks.length >= 2);
+  assert.equal(facts.topics.topics_assessed, 0);
+  const words = templateStatements(facts);
+  assert.match(words.headline, /Action needed/);
+  assert.match(words.topics_title, /0 of 1 topics/);
+  assert.doesNotMatch(words.topics_title, /All 1 topics are within/);
+  assert.match(words.volume_title, /1 of the 1 assessed days/);
+  assert.match(words.staffing_title, /Rosters available for 6 of 7 days/);
 });

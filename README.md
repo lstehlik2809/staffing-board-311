@@ -17,16 +17,16 @@ good outcome.
 
 | Marritt's criterion | Where it is |
 |---|---|
-| Name the decision, how often, and who acts | Status band: "For the huddle on …"; the routine card names the meeting, the owner and each response |
+| Name the decision, how often, and who acts | The lead gives the planning-day peak-hour roster decision and its shortfall risk. The huddle checks name separate follow-ups, owners and deadlines. |
 | A rule for what counts as a signal | Four rules, each with a defined response, a responder and a deadline (`src/model/board.js`) |
 | Control limits, not traffic lights | Every day is judged against the range expected the day before; every 7-day total against the range expected a week before |
 | Forecast only as a band from a tested model | The forecast is drawn as range bars with no line; the model's out-of-sample track record is on the page |
-| Mostly empty | A quiet day reads "No action needed" and four green checks; flagged points are the only loud marks |
+| Mostly empty | A quiet day shows the roster to keep and four clear checks. Missing evidence is marked incomplete. |
 | A written statement the chart supports | Chart titles and the headline are sentences; each names the numbers its chart shows |
 | LLM writes, code analyses | The language model receives only numbers and verdicts computed by code (`pipeline/narrate.mjs`) |
 | State the uncertainty | Verdicts are "within / above / below the expected range", never "up" or "down" |
 | Label it and keep a record | Every statement is tagged machine-written; inputs, prompt, raw output and checks are in `public/data/audit/` |
-| Test whether it changes decisions | Statements can be machine-written, rule-based for the same facts, or off (three arms); three invented-data scenarios and the read–judge–decide script are on the page |
+| Test whether it changes decisions | Three statement settings and three neutrally labelled invented cases let a facilitator run the read–judge–decide exercise. The roster recommendation and rules are available in every arm. |
 | Show why control limits beat tiles | "The comparison": the same data as a tile and a traffic light, and what each would have flagged |
 | Be honest about the alarm rate | "How often would it have fired?": the four rules replayed over the past from forecasts that had no later data |
 | Make the comparison for the reader | The staffing chart plots agents spare or short (rostered − required) around zero, not two levels to subtract by eye |
@@ -119,8 +119,8 @@ page says so instead of repeating the nominal "once a year".
 `src/model/contrast.js` applies the kind of rule Marritt compares with control limits, on the
 same data: a tile that turns red at ±10% against the same weekday last week, and a traffic light
 that turns amber when a week is 20% above the previous four-week average. It counts what each
-would have flagged next to what the limits flagged. These rules are not tuned to fail; the page
-says some red arrows are right and that the tile cannot tell which.
+would have flagged next to what the limits flagged. Only dates and weekly totals both methods could
+assess enter the comparison. Establishing alert accuracy would require outcome records.
 
 ### Staffing
 
@@ -133,8 +133,9 @@ time, service level and shrinkage are illustrative assumptions, not NYC 311's fi
 
 That roster is a stand-in: the model's own forecast from 14 days earlier, so the rule measures
 how far the forecast has moved since then rather than a real roster's margin. The reader can
-enter their own roster for the next seven days (below the two charts); the risk, the rule
-and the lead story recompute from it.
+enter their own peak-hour cover for individual days below the charts. A blank restores that day's
+stand-in, zero represents no cover, and a common adjustment applies to every day. The risk,
+rule outcomes and planning-day recommendation update together.
 
 ### Look
 

@@ -11,6 +11,7 @@ import { normCdf } from '../src/model/predict.js';
 import { rosterFor, capacityCalls } from '../src/model/staffing.js';
 import { staffingOutlook, huddleStatus, whatFired, HUDDLE_TIME } from '../src/model/board.js';
 import { templateStatements } from '../src/model/statements.js';
+import { fmtProb } from '../src/model/format.js';
 import { ruleHistory, episodesOf } from '../src/model/history.js';
 import { dayContrast, weekContrast, contrastSentence } from '../src/model/contrast.js';
 import { familyLimits } from '../pipeline/fit-worker.mjs';
@@ -66,6 +67,15 @@ test('own roster replaces the stand-in, takes the adjustment on top, and works w
   const ownOnly = staffingOutlook({ basis, locked: {}, peakShare, st, rules, rosterOwn: { [date]: 120 } })[0];
   assert.notEqual(ownOnly.status, 'no_roster', 'an own roster is enough when no stand-in exists');
   assert.equal(ownOnly.lockedCalls, null);
+  const zero = staffingOutlook({ basis, locked: {}, peakShare, st, rules, rosterOwn: { [date]: 0 } })[0];
+  assert.equal(zero.rostered, 0);
+  assert.equal(zero.status, 'shortfall');
+  assert.equal(zero.shortfallProb, 1);
+});
+
+test('displayed risk distinguishes just below the action threshold from reaching it', () => {
+  assert.equal(fmtProb(0.24999, 0.25), '<25%');
+  assert.equal(fmtProb(0.25, 0.25), '25%');
 });
 
 test('timing: an edition published after the huddle says so (New York clock)', () => {
@@ -165,6 +175,13 @@ test('contrast: a traffic light turns amber on chance weeks that the control lim
   assert.equal(w.both, 1);
   assert.equal(w.amberOnly, 1, 'the total turned amber without leaving its limits');
   assert.ok(contrastSentence({ days: 0 }, w).includes('amber 2 times'));
+});
+
+test('a fall of exactly ten percent flags the tile and only comparable windows are claimed', () => {
+  const s = flatDays(8);
+  const d = dayContrast({ series: s, pastDays: [{ date: s.dates.at(-1), calls: 900, status: 'within' }] });
+  assert.equal(d.tile, 1);
+  assert.match(contrastSentence(d, { series: 3, windows: 5, amber: 1, limitsAbove: 0 }), /5 comparable weekly totals/);
 });
 
 test('contrast on the published board: counts are consistent with its own flags', () => {

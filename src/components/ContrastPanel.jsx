@@ -14,12 +14,14 @@ import { dayContrast, weekContrast, contrastSentence, TILE, LIGHT, pctAbs } from
 function DayStrips({ rows }) {
   const [ref, width] = useWidth();
   const k = useTextScale();
-  const left = 124 * k, right = 8;
+  const left = 95 * k, right = 23 * k;
   const cell = rows.length ? Math.max(0, (width - left - right) / rows.length) : 0;
   const H = 82 * k;
   const y1 = 22, y2 = 52 * Math.max(1, k * 0.9);
   const cx = (i) => left + (i + 0.5) * cell;
   const weekStarts = rows.map((r, i) => ({ r, i })).filter(({ r }) => new Date(`${r.date}T00:00:00Z`).getUTCDay() === 1);
+  const labelStep = Math.max(1, Math.ceil(46 * k / Math.max(1, 7 * cell)));
+  const flagWidth = Math.max(0, Math.min(10, cell * 0.85));
   return (
     <div className="chart" ref={ref}>
       {width > 0 && (
@@ -31,14 +33,14 @@ function DayStrips({ rows }) {
               {!r.judged && <circle cx={cx(i)} cy={y1} r={1.6} fill="var(--axis)" />}
               {!r.judged && <circle cx={cx(i)} cy={y2} r={1.6} fill="var(--axis)" />}
               {r.judged && (r.tile
-                ? <rect x={cx(i) - Math.min(5, cell / 2 - 0.5)} y={y1 - 6} width={Math.min(10, cell - 1)} height={12} fill="var(--alert)" />
+                ? <rect x={cx(i) - flagWidth / 2} y={y1 - 6} width={flagWidth} height={12} fill="var(--alert)" />
                 : <rect x={cx(i) - 1} y={y1 - 3} width={2} height={6} fill="var(--range)" />)}
               {r.judged && (r.limits
-                ? <path d={`M${cx(i)} ${y2 - 8}L${cx(i) + 6} ${y2}L${cx(i)} ${y2 + 8}L${cx(i) - 6} ${y2}Z`} fill="var(--alert)" stroke="var(--page)" strokeWidth="1" />
+                ? <path d={`M${cx(i)} ${y2 - 8}L${cx(i) + flagWidth / 2} ${y2}L${cx(i)} ${y2 + 8}L${cx(i) - flagWidth / 2} ${y2}Z`} fill="var(--alert)" />
                 : <rect x={cx(i) - 1} y={y2 - 3} width={2} height={6} fill="var(--range)" />)}
             </g>
           ))}
-          {weekStarts.map(({ r, i }) => (
+          {weekStarts.filter((_, n) => n % labelStep === 0).map(({ r, i }) => (
             <g key={`w${r.date}`}>
               <line x1={cx(i)} x2={cx(i)} y1={y2 + 12} y2={y2 + 17} stroke="var(--axis)" />
               <text x={cx(i)} y={y2 + 17 + 12 * k} textAnchor="middle">{fmtDayShort(r.date)}</text>
@@ -51,7 +53,7 @@ function DayStrips({ rows }) {
 }
 
 function Tile({ latest, day }) {
-  if (!latest || latest.change == null) return null;
+  if (!latest?.judged) return <p className="tile-note">The latest day has insufficient data for a comparison between the two rules.</p>;
   const up = latest.change >= 0;
   const red = latest.tile;
   return (
@@ -87,14 +89,12 @@ export default function ContrastPanel({ board, id = 'contrast-h' }) {
   const maxBar = Math.max(1, w.windows);
   return (
     <section className="story contrast" aria-labelledby={id}>
-      <p className="kicker">The comparison · the same data, shown the ordinary way</p>
+      <p className="kicker">Alert comparison · {board.mode === 'live' ? 'NYC 311' : 'Invented calls'} · data through {fmtDay(board.asOf)} {board.asOf.slice(0, 4)}</p>
       <h2 className="headline" id={id}>{contrastSentence(d, w)}</h2>
-      <p className="byline">Counted by code from the data on this page; no language model.</p>
+      <p className="byline">Calculated from the same days and weeks in this edition.</p>
       <p className="chart-sub">
         An ordinary dashboard marks change with a tile and an arrow (red at {TILE.label}) and a traffic light (amber when
-        a week is {LIGHT.label}). These are the kinds of rule Marritt compares with control limits; they are common choices,
-        not the worst possible ones. Some red arrows are right: holidays and the occasional real event do move calls. The tile cannot tell
-        which; the limits already know the calendar.
+        a week is {LIGHT.label}). The model uses weekday and holiday information to estimate its expected range.
       </p>
 
       <div className="contrast-grid">
@@ -108,15 +108,15 @@ export default function ContrastPanel({ board, id = 'contrast-h' }) {
 
       <div className="contrast-weeks">
         <p className="contrast-count">
-          Weekly totals for all calls and {w.series - 1} topics, {w.windows / w.series} weeks each ({w.windows} series-weeks), upward movement only:
+          {w.windows} comparable weekly totals across all calls and {w.series - 1} topics. Only increases are counted here.
         </p>
         <div className="bars" role="img" aria-label={`Traffic light amber ${w.amber} of ${w.windows} series-weeks; control limits above their upper limit ${w.limitsAbove}.`}>
           <div className="bar-row"><span>Traffic light amber</span><span className="bar-track"><i style={{ width: `${(100 * w.amber) / maxBar}%` }} className="amber" /><b className="num">{w.amber}</b></span></div>
           <div className="bar-row"><span>Above the upper control limit</span><span className="bar-track"><i style={{ width: `${(100 * w.limitsAbove) / maxBar}%` }} className="lim" /><b className="num">{w.limitsAbove}</b></span></div>
         </div>
         <p className="small">
-          Of the {w.amber} amber weeks, {w.both} were also above the control limit. A real shift is caught by both; the traffic light also turns amber on weeks that stayed
-          inside the range chance alone produces, and a reader who acts on every one is running Deming’s funnel. The board cannot say which of those weeks were real.
+          Both rules flagged {w.both} of the same weekly totals. These counts show how often someone would be prompted to investigate.
+          Judging whether an alert was worthwhile would require records of what happened and how the team responded.
         </p>
       </div>
 
