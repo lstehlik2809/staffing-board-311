@@ -13,6 +13,7 @@ import { templateStatements } from '../src/model/statements.js';
 import { DEFAULTS, PROBS, Q } from '../src/model/config.js';
 import { validateStatements } from '../pipeline/narrate.mjs';
 import { cleanTotals } from '../pipeline/analyze.mjs';
+import { assessedBoard } from './fixtures.mjs';
 
 test('random numbers are reproducible and well behaved', () => {
   const a = makeRng(42), b = makeRng(42), c = makeRng(43);
@@ -191,15 +192,18 @@ test('statement checks: templates pass; a wrong number, a wrong verdict or a cau
   if (!fs.existsSync(file)) return; // no board yet: nothing to check against
   const board = JSON.parse(fs.readFileSync(file, 'utf8'));
   const facts = board.facts;
-  const good = templateStatements(facts);
-  assert.deepEqual(validateStatements(good, facts), []);
-  const wrongNumber = { ...good, volume_title: good.volume_title.replace(facts.volume.latest_day_calls, '99,999') };
-  assert.ok(validateStatements(wrongNumber, facts).some((p) => p.includes('99,999')));
-  const flipped = facts.volume.latest_day_status.startsWith('within') ? 'above the expected range' : 'within the expected range';
-  const wrongVerdict = { ...good, volume_title: good.volume_title.replace(facts.volume.latest_day_status, flipped) };
-  assert.ok(validateStatements(wrongVerdict, facts).some((p) => p.includes('exact phrase')));
+  assert.deepEqual(validateStatements(templateStatements(facts), facts), []);
+  // The probes below need every check assessed: on an incomplete day only the template passes.
+  const full = assessedBoard(board).facts;
+  const good = templateStatements(full);
+  assert.deepEqual(validateStatements(good, full), []);
+  const wrongNumber = { ...good, volume_title: good.volume_title.replace(full.volume.latest_day_calls, '99,999') };
+  assert.ok(validateStatements(wrongNumber, full).some((p) => p.includes('99,999')));
+  const flipped = full.volume.latest_day_status.startsWith('within') ? 'above the expected range' : 'within the expected range';
+  const wrongVerdict = { ...good, volume_title: good.volume_title.replace(full.volume.latest_day_status, flipped) };
+  assert.ok(validateStatements(wrongVerdict, full).some((p) => p.includes('exact phrase')));
   const causal = { ...good, staffing_title: `${good.staffing_title} This is because of the weather.` };
-  assert.ok(validateStatements(causal, facts).some((p) => p.includes('because')));
+  assert.ok(validateStatements(causal, full).some((p) => p.includes('because')));
   // the page recomputes the same facts from the same inputs
   const rebuilt = buildFacts({
     asOf: board.asOf, planningDay: board.planningDay,
@@ -218,7 +222,7 @@ const NUM_RE = /\d[\d,]*(?:\.\d+)?%?/g;
 
 test('statement checks: an empty "no action" headline and a redundant topics title fail', () => {
   if (!fs.existsSync(boardFile)) return;
-  const facts = loadBoard().facts;
+  const facts = assessedBoard().facts;
   if (facts.overall !== 'no_rule_triggered' || facts.topics.topics_outside_expected_range !== 0) return;
   const good = templateStatements(facts);
   assert.deepEqual(validateStatements(good, facts), []);
@@ -246,7 +250,7 @@ test('statement checks: an empty "no action" headline and a redundant topics tit
 
 test('statement checks: spelled-out numbers are checked too', () => {
   if (!fs.existsSync(boardFile)) return;
-  const facts = loadBoard().facts;
+  const facts = assessedBoard().facts;
   const present = new Set((JSON.stringify(facts).match(NUM_RE) || []));
   const word = Object.entries({ eleven: '11', twelve: '12', nine: '9', eight: '8', six: '6' }).find(([, d]) => !present.has(d));
   if (!word) return;
@@ -257,7 +261,7 @@ test('statement checks: spelled-out numbers are checked too', () => {
 
 test('statement checks: all calls above the range with no topic outside it can still pass', () => {
   if (!fs.existsSync(boardFile)) return;
-  const facts = structuredClone(loadBoard().facts);
+  const facts = assessedBoard().facts;
   if (facts.topics.topics_outside_expected_range !== 0) return;
   facts.volume.last_7_days_status = 'above the expected range';
   assert.deepEqual(validateStatements(templateStatements(facts), facts), []);
@@ -265,14 +269,16 @@ test('statement checks: all calls above the range with no topic outside it can s
 
 test('facts and template sentences hold up when the day, the week and the roster are missing', () => {
   if (!fs.existsSync(boardFile)) return;
-  const b = loadBoard();
+  const b = assessedBoard();   // only the day, the week and the roster go missing here
   const day = { ...b.pastDays.at(-1), calls: null, lo: null, hi: null, status: 'incomplete' };
   const week = { ...b.weeks.blocks.at(-1), total: null, status: 'incomplete' };
   const outlook = b.staffing.outlook.map((r) => ({ ...r, rostered: null, shortfallProb: null, surplusProb: null, status: 'no_roster', addAgents: null }));
-  const signals = evaluateSignals({ day, week, outlook, topics: b.topics });
+  // topics within range, so no rule fires and the board can only be "incomplete"
+  const topics = b.topics.map((t) => ({ ...t, status: 'within', latest: { ...t.latest, status: 'within' } }));
+  const signals = evaluateSignals({ day, week, outlook, topics });
   const facts = buildFacts({
     asOf: b.asOf, planningDay: b.planningDay, day, week, pastWindow: { days: b.pastDays.length, outside: [] },
-    nextDay: null, outlook, topics: b.topics, signals, rules: b.staffing.rules,
+    nextDay: null, outlook, topics, signals, rules: b.staffing.rules,
   });
   assert.equal(facts.volume.last_7_days_total, null, 'a week with a missing day has no total, not "0"');
   assert.equal(facts.overall, 'assessment_incomplete');
@@ -284,7 +290,8 @@ test('facts and template sentences hold up when the day, the week and the roster
 });
 
 test('a known signal survives incomplete coverage and unchecked topics are never called within range', () => {
-  const b = loadBoard();
+  if (!fs.existsSync(boardFile)) return;
+  const b = assessedBoard();
   const day = { ...b.pastDays.at(-1), status: 'above' }, week = b.weeks.blocks.at(-1);
   const topics = [{ ...b.topics[0], status: 'no_limits' }];
   const outlook = b.staffing.outlook.map((r, i) => i ? r : { ...r, status: 'no_roster', rostered: null, shortfallProb: null });

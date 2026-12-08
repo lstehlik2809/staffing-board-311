@@ -16,6 +16,7 @@ import { ruleHistory, episodesOf } from '../src/model/history.js';
 import { dayContrast, weekContrast, contrastSentence } from '../src/model/contrast.js';
 import { familyLimits } from '../pipeline/fit-worker.mjs';
 import { validateStatements } from '../pipeline/narrate.mjs';
+import { assessedFacts } from './fixtures.mjs';
 
 const boardFile = new URL('../public/data/board.json', import.meta.url);
 const loadBoard = () => JSON.parse(fs.readFileSync(boardFile, 'utf8'));
@@ -199,7 +200,7 @@ test('contrast on the published board: counts are consistent with its own flags'
 // ---- statements for fired rules ------------------------------------------------------
 test('statement checks: a fired rule must be described by what it found, not only by its name', () => {
   if (!fs.existsSync(boardFile)) return;
-  const facts = structuredClone(loadBoard().facts);
+  const facts = assessedFacts();   // the full checks, even on a day the board is incomplete
   facts.overall = 'rules_triggered';
   facts.triggered_rules = [{
     rule: 'A day outside the expected range', what_fired: 'Tue 10 Mar had 14,858 calls, above the expected range', key_figure: '14,858',
@@ -214,7 +215,7 @@ test('statement checks: a fired rule must be described by what it found, not onl
 
 test('statement checks: a flagged topic must come with its calls and its expected range', () => {
   if (!fs.existsSync(boardFile)) return;
-  const facts = structuredClone(loadBoard().facts);
+  const facts = assessedFacts();
   facts.topics.topics_outside_expected_range = 1;
   facts.topics.outside = [{ topic: 'Heating and hot water', status: 'above', last_7_days_calls: '942', expected_range: '553–798' }];
   const tpl = templateStatements(facts);
