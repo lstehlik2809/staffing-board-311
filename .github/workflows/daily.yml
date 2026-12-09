@@ -39,7 +39,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # Build from the branch as it is when this run starts, not from the commit that triggered it.
+      # Runs queue one behind another (concurrency group above), and a refresh commits new data
+      # while the next run waits. Building the triggering commit let a push run queued behind a
+      # refresh deploy the older board over the new one (8 Dec: data to 5 Dec replaced 6 Dec), and
+      # a refresh started from an older commit would fail to push its data.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-node@v4
         with:
