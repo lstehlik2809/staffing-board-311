@@ -11,7 +11,7 @@ import { templateStatements } from '../src/model/statements.js';
 // gpt-6.1-terra rather than gpt-6.2-sol: in a 2026-11-26 comparison on the board's
 // own fact sets (12 runs each) both passed every check first time and wrote
 // equally clear sentences; the code does the analysis, so a mid-size model is enough.
-export const LLM = { model: 'gpt-6.1-terra', reasoningEffort: 'medium', promptVersion: '2026-11-29.1' };
+export const LLM = { model: 'gpt-6.1-terra', reasoningEffort: 'medium', promptVersion: '2026-12-25.1' };
 
 export const SYSTEM_PROMPT = `You write the short statements on a contact-centre staffing board. A workforce planner reads them at a ten-minute daily huddle to decide whether tomorrow's roster needs changing.
 
@@ -20,14 +20,14 @@ You are given FACTS as JSON. A tested statistical model and fixed decision rules
 Hard rules:
 1. Use only numbers, day labels and topic names that appear in FACTS, copied character for character (for example "11,304", "9,873–12,478", "Tue 24 Nov", "4%"). Never calculate, round, combine or estimate a number.
 2. State the verdict exactly as FACTS gives it: "within the expected range", "above the expected range" or "below the expected range". Do not use words such as up, down, spike, surge, drop, jump, stable, normal or unusual.
-3. Give no causes and no explanations. Give no advice except the defined_response of a rule listed in triggered_rules.
+3. Give no causes, no explanations and no advice.
 4. Each statement must describe what its chart shows, leading with the conclusion.
 5. Plain English, sentence case, no hedging, no exclamation marks, no emoji.
 
 The four statements:
-- headline: If overall is "no_rule_triggered", start with "No action needed." and then give the evidence in one or two sentences: the latest_day with its latest_day_calls and its exact latest_day_status phrase, and the highest_shortfall_risk value with its day. If either is null, use last_7_days_total instead. Never only restate the verdict (for example "No rule was triggered."). Otherwise start with "Action needed:" and, for each triggered rule, say what fired and who responds: take what_fired (you may shorten it, but keep its key_figure character for character) and then the responder exactly as written, in brackets. Do not list rule names on their own and do not repeat the defined responses: the board lists them beside each rule. At most 60 words.
+- headline: the sentence printed directly under the board's verdict on the planning day's roster. It is about staffing.decision and nothing else. One or two sentences, at most 40 words. Say how many agents are rostered (agents_rostered) for the busiest hour on the decision day, and give the chance_phrase exactly, character for character. If agents_that_keep_risk_below_threshold is present, add that a roster of that size would bring the risk below the action_threshold. If the verdict is "roster holds", you may add that extra cover is called in at the action_threshold. Do not mention calls, topics or other rules: the board lists what else needs attention beside it. Do not tell the reader what to do: the verdict above already does.
 - volume_title: for the chart of daily calls against the range expected the day before. One or two sentences, at most 40 words. Lead with the latest day: it must name latest_day, latest_day_calls, the exact latest_day_status phrase and latest_day_expected_range. Then say how many of the days shown fell outside their expected range, using the exact days_outside_phrase as the subject (for example "None of the 42 days shown fell outside its expected range."). Never say or imply that all days were within range unless days_outside_expected_range is 0.
-- staffing_title: for the chart of required agents against rostered agents over the next days. One sentence, at most 30 words. It must name the highest_shortfall_risk value and its day, and say how many days are at or above the action_threshold using the exact days_at_or_above_threshold_phrase.
+- staffing_title: for the chart of required agents against rostered agents over the next days. One or two sentences, at most 40 words. If over_rostered_phrase is present, start with it exactly as written. It must name the highest_shortfall_risk value and its day, and say how many days are at or above the action_threshold using the exact days_at_or_above_threshold_phrase.
 - topics_title: for the small charts of 7-day call totals (all calls and each topic). One or two sentences, at most 60 words. Give the last_7_days_total for all calls with its exact last_7_days_status phrase, then the topics. If any topics are outside the expected range, say how many and name each one (at most three) with its calls in the last 7 days, its status and its expected_range, all copied from FACTS. If none are, say it once, positively: that all topics_tracked topics are within the expected range (for example "All 24 topics are within the expected range."). Do not also say that none are outside it. Do not write the digit 0 for a count of zero.
 
 Return JSON only.`;
@@ -62,7 +62,7 @@ const BANNED = [
 ];
 // Numbers written as words must also be numbers that appear in the facts.
 const WORD_NUMBERS = { two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12' };
-const LIMITS = { headline: 60, volume_title: 40, staffing_title: 30, topics_title: 60 };
+const LIMITS = { headline: 40, volume_title: 40, staffing_title: 40, topics_title: 60 };
 
 /** Code-side checks of a set of statements against the facts. Returns violations. */
 export function validateStatements(st, facts) {
@@ -92,16 +92,13 @@ export function validateStatements(st, facts) {
   if (problems.some((x) => x.endsWith('missing'))) return problems;
 
   const v = facts.volume;
-  const head = st.headline.trim();
-  if (facts.overall === 'no_rule_triggered' && !head.startsWith('No action needed')) problems.push('headline: must start with "No action needed." because no rule was triggered');
-  if (facts.overall === 'rules_triggered' && !head.startsWith('Action needed')) problems.push('headline: must start with "Action needed:" because a rule was triggered');
-  if (facts.overall === 'rules_triggered') {
-    for (const r of facts.triggered_rules) {
-      if (!st.headline.includes(r.responder)) problems.push(`headline: must name the responder "${r.responder}"`);
-      // Not just the rule's name: what it found, in the key figure.
-      if (r.key_figure && !st.headline.includes(r.key_figure)) problems.push(`headline: for "${r.rule}" it must give what fired, including "${r.key_figure}"`);
-    }
-  }
+  // The headline explains the verdict, so it must carry the roster and the chance that decided it.
+  const dec = facts.staffing.decision;
+  if (!st.headline.includes(dec.day)) problems.push(`headline: must name the planning day "${dec.day}"`);
+  if (dec.agents_rostered != null && !numberTokens(st.headline).includes(dec.agents_rostered)) problems.push(`headline: must give the agents rostered, "${dec.agents_rostered}"`);
+  if (dec.chance_phrase && !st.headline.includes(dec.chance_phrase)) problems.push(`headline: must include the exact phrase "${dec.chance_phrase}"`);
+  const enough = dec.agents_that_keep_risk_below_threshold;
+  if (enough != null && !numberTokens(st.headline).includes(enough)) problems.push(`headline: must give the roster that brings the risk below the threshold, "${enough}"`);
   if (!st.volume_title.includes(v.latest_day)) problems.push(`volume_title: must name the day "${v.latest_day}"`);
   if (v.latest_day_calls != null) {
     if (!st.volume_title.includes(v.latest_day_calls)) problems.push(`volume_title: must give the calls "${v.latest_day_calls}"`);
@@ -114,28 +111,12 @@ export function validateStatements(st, facts) {
     if (!st.topics_title.includes(v.last_7_days_status)) problems.push(`topics_title: must use the exact phrase "${v.last_7_days_status}" for all calls`);
   }
   const s = facts.staffing;
+  // A roster that is too large is a finding too: a title that only gives the shortfall risk would hide it.
+  if (s.over_rostered_phrase && !st.staffing_title.includes(s.over_rostered_phrase)) problems.push(`staffing_title: must include the exact phrase "${s.over_rostered_phrase}"`);
   if (s.highest_shortfall_risk) {
     if (!st.staffing_title.includes(s.highest_shortfall_risk.shortfall_risk)) problems.push(`staffing_title: must give the highest shortfall risk "${s.highest_shortfall_risk.shortfall_risk}"`);
     if (!st.staffing_title.includes(s.highest_shortfall_risk.day)) problems.push(`staffing_title: must name the day "${s.highest_shortfall_risk.day}"`);
     if (!st.staffing_title.toLowerCase().includes(s.days_at_or_above_threshold_phrase.toLowerCase())) problems.push(`staffing_title: must include the exact phrase "${s.days_at_or_above_threshold_phrase}"`);
-  }
-
-  // A "no action" headline must give its evidence: the latest day's calls and the
-  // roster's margin (the highest shortfall risk), or the 7-day total where either is
-  // missing. Compared token by token, so "5%" is not found inside "25%".
-  if (facts.overall === 'no_rule_triggered') {
-    const headTokens = new Set(numberTokens(head));
-    const cites = (e) => head.includes(e) && numberTokens(e).every((tk) => headTokens.has(tk));
-    const risk = s.highest_shortfall_risk;
-    const required = [];
-    if (v.latest_day_calls != null) required.push([v.latest_day_calls, 'the latest day’s calls']);
-    if (risk) required.push([risk.shortfall_risk, 'the highest shortfall risk']);
-    if (required.length < 2 && v.last_7_days_total != null) required.push([v.last_7_days_total, 'the 7-day total']);
-    for (const [value, what] of required) {
-      if (!cites(value)) problems.push(`headline: after "No action needed." it must give ${what}, "${value}"`);
-    }
-    if (risk && !head.includes(risk.day)) problems.push(`headline: must name the day of the highest shortfall risk, "${risk.day}"`);
-    if (v.latest_day_calls != null && !head.includes(v.latest_day)) problems.push(`headline: must name the latest day, "${v.latest_day}"`);
   }
 
   const t = facts.topics;

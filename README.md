@@ -13,15 +13,26 @@ on NYC Open Data. Shift staffing is one of the few people-related uses Marritt j
 live display, because demand changes faster than the decision recurs and a quiet board is a
 good outcome.
 
-## What is on the board
+## Three pages
+
+- **[Board](https://lstehlik2809.github.io/staffing-board-311/)** is what the planner needs at the huddle: one verdict, one sentence, and
+  only what needs somebody today. On a quiet day it is almost empty.
+- **[Why it looks like this](https://lstehlik2809.github.io/staffing-board-311/#page=why)** explains the design in five steps, from an ordinary tile to the board.
+- **[Method](https://lstehlik2809.github.io/staffing-board-311/#page=method)** holds everything else: full charts, all 24 topics, assumptions and your own
+  roster, the comparison with an ordinary dashboard, the alarm history, the checks, the model and the test.
+
+The first version was a single page. It was busy, because it ran the huddle and taught the
+argument in the same place.
+
+## Where each criterion is met
 
 | Marritt's criterion | Where it is |
 |---|---|
-| Name the decision, how often, and who acts | The lead gives the planning-day peak-hour roster decision and its shortfall risk. The huddle checks name separate follow-ups, owners and deadlines. |
-| A rule for what counts as a signal | Four rules, each with a defined response, a responder and a deadline (`src/model/board.js`) |
+| Name the decision, how often, and who acts | The board's verdict is the planning-day roster decision. Anything else that fired is one item with an owner and a deadline. |
+| A rule for what counts as a signal | Four rules, each with a defined response, a responder and a deadline (`src/model/board.js`). Only the planning day can ask for a roster change; later days are listed to watch |
 | Control limits, not traffic lights | Every day is judged against the range expected the day before; every 7-day total against the range expected a week before |
 | Forecast only as a band from a tested model | The forecast is drawn as range bars with no line; the model's out-of-sample track record is on the page |
-| Mostly empty | A quiet day shows the roster to keep and four clear checks. Missing evidence is marked incomplete. |
+| Mostly empty | A quiet day shows the roster to keep, one sentence and one line saying nothing else needs attention. Missing evidence is named, never read as quiet. |
 | A written statement the chart supports | Chart titles and the headline are sentences; each names the numbers its chart shows |
 | LLM writes, code analyses | The language model receives only numbers and verdicts computed by code (`pipeline/narrate.mjs`) |
 | State the uncertainty | Verdicts are "within / above / below the expected range", never "up" or "down" |
@@ -45,8 +56,8 @@ GitHub Actions, daily
   7. audit      inputs, prompt, raw output, checks → public/data/audit/<run>.json
   8. publish    commit the data, build the site, deploy to GitHub Pages
 Browser
-  - draws the board from board.json
-  - fits the same model again in a Web Worker (same code, same seed, same sampler) and compares it
+  - draws the pages from board.json
+  - on the Method page, fits the same model again in a Web Worker (same code, same seed, same sampler) and compares it
     with the published forecast; the staffing risk responds to the reader's assumptions, or to a
     roster the reader enters, without a server
 ```
@@ -107,7 +118,8 @@ topic-weeks fall outside, close to the 0.27% they are built for. The model has n
 
 `src/model/history.js` replays the four rules over the past 180 days using only what the
 forecast ledger held at the time, and the page shows the result: how many days the board would
-have said "Action needed", in how many stretches. The staffing rule is replayed exactly: the
+have asked somebody to act, in how many stretches. The staffing rule is judged on the planning
+day only, as on the board, and is replayed exactly: the
 ledger stores, for each horizon, the quantile of calls at which the shortfall risk reaches the
 action threshold, so no roster has to be re-simulated. The replay uses today's assumptions and
 intraday profile for every past day. The day rule fires on about 2% of days, not 0.3%: those are
@@ -122,6 +134,19 @@ that turns amber when a week is 20% above the previous four-week average. It cou
 would have flagged next to what the limits flagged. Only dates and weekly totals both methods could
 assess enter the comparison. Establishing alert accuracy would require outcome records.
 
+### When the staffing rule fires
+
+It fires for the planning day only, because that is the one roster decision due today. An earlier
+version fired for any of the next seven days and raised alarms that then went away: the shortfall
+risk for Wed 9 Dec 2026 stood at 25%, 37% and 26% in the editions of 3, 4 and 5 December, and was
+23% by the deadline. A later day over a threshold is now listed as one to watch.
+
+The response depends on what fired. Too few agents calls for overtime or the flex pool; too many
+calls for time off or training. The written sentence must give the chance that decided the
+verdict, and code rejects a roster title that leaves out an over-rostered day. The first edition of
+25 December 2026 made that mistake: the rule fired for spare capacity while the chart title spoke
+only of shortfall.
+
 ### Staffing
 
 Erlang C for one pooled queue, sized for the busiest hour of the day. The roster for a day is
@@ -133,14 +158,14 @@ time, service level and shrinkage are illustrative assumptions, not NYC 311's fi
 
 That roster is a stand-in: the model's own forecast from 14 days earlier, so the rule measures
 how far the forecast has moved since then rather than a real roster's margin. The reader can
-enter their own peak-hour cover for individual days below the charts. A blank restores that day's
+enter their own peak-hour cover for individual days on the Method page. A blank restores that day's
 stand-in, zero represents no cover, and a common adjustment applies to every day. The risk,
 rule outcomes and planning-day recommendation update together.
 
 ### Look
 
 The page is styled as a daily bulletin: a masthead with the two dates that scope everything,
-a lead story whose verdict is the largest type on the page, headlines with bylines, and
+a verdict in the largest type on the page, headlines with bylines, and
 column rules instead of boxes. Written statements are set in Newsreader and everything
 computed in Public Sans, so the typeface itself says which is which. The palette is
 [this Color Hunt set](https://colorhunt.co/palette/f0e5cff7f6f2c8c6c64b6587) with data tints
@@ -207,8 +232,9 @@ refreshes, with rule-based sentences labelled as such.
 ## Layout
 
 ```
-src/model/        the model, the rules, the facts, the template sentences, the history replay, and the tile comparison (shared by pipeline and page)
-src/components/   the page
+src/model/        the model, the rules, the facts, what the board lists (agenda.js), the template sentences, the history replay, and the tile comparison (shared by pipeline and page)
+src/pages/        Board, Why it looks like this, Method
+src/components/   the charts and cards they are built from
 src/worker/       the in-browser fit
 pipeline/         fetch, forecast ledger, analysis, statement writing and checks, scenarios
 public/data/      board.json, scenarios, audit records (what the page reads)

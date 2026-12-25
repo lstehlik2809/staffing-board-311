@@ -52,24 +52,25 @@ function DayStrips({ rows }) {
   );
 }
 
-function Tile({ latest, day }) {
+/** `bare`: only what an ordinary dashboard would show, without the verdict of the control limits. */
+export function Tile({ latest, day, bare = false }) {
   if (!latest?.judged) return <p className="tile-note">The latest day has insufficient data for a comparison between the two rules.</p>;
   const up = latest.change >= 0;
   const red = latest.tile;
   return (
-    <div className="tile" role="group" aria-label="What an ordinary dashboard tile would show for the latest day">
+    <div className="tile" role="group" aria-label={`What an ordinary dashboard tile would show for ${fmtDay(latest.date)}`}>
       <p className="kicker">Calls · {fmtDay(latest.date)}</p>
       <p className="tile-num num">{fmtInt(latest.calls)}</p>
       <p className={`tile-arrow${red ? ' red' : ''}`}>
         <span aria-hidden="true">{up ? '▲' : '▼'}</span> {pctAbs(latest.change)} {up ? 'up' : 'down'}
         <span className="tile-vs"> on {fmtDay(prevDate(latest.date))} ({fmtInt(latest.prev)})</span>
       </p>
-      <p className="tile-note">
+      {!bare && <p className="tile-note">
         {red ? 'The tile turns red.' : 'The tile stays quiet.'}{' '}
         {day && day.lo != null && (
           <>The control limits say: {day.status === 'within' ? 'within' : day.status} the expected range of {fmtInt(day.lo)}–{fmtInt(day.hi)}{day.holiday ? `, and the calendar says ${day.holiday}` : ''}.</>
         )}
-      </p>
+      </p>}
     </div>
   );
 }

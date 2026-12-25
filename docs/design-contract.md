@@ -8,36 +8,54 @@ thresholds and staffing figures are illustrative because no real team owns this 
 - **Primary user:** the duty workforce planner of a contact centre (assumed), at a ten-minute
   daily staffing huddle, on a desktop screen.
 - **Purpose:** operational. Refreshed once a day, early morning New York time.
-- **Primary decision:** does tomorrow's roster (and the six days after) still fit the forecast,
-  or do we call in the flex pool / offer time off? Recurs daily.
+- **Primary decision:** does tomorrow's roster still fit the forecast, or do we call in the flex
+  pool / offer time off? Recurs daily. The six days after are watched, not decided: their
+  forecasts still move before their own deadlines.
 - **Supporting questions:** Was the latest day unusual? Has the last week shifted? Is any call
   topic behaving differently?
 - **Next action and owner:** defined per rule in `ROUTINE` (`src/model/board.js`): response,
   responder, deadline. The huddle is at 13:00 New York time and the staffing response is due
   16:00 the day before; the board is attempted four times a day from 06:17 UTC, and the page
   says when an edition went out after its huddle (scheduled GitHub runs can start hours late).
-  Rules 3 and 4 have other owners (planning lead, knowledge lead) who are not in the huddle: the
-  board is shown to them through the lead story's list of responses, which is a weakness, not a
-  feature, and is the first thing a real team would change.
+  Rules 3 and 4 have other owners (planning lead, knowledge lead) who are not in the huddle. They
+  appear on the board only on a day their rule fires, as one item with their name on it. A real
+  team would send it to them instead.
 - **Cost of a wrong reading:** acting on noise (overtime paid for nothing) or missing a real
   shift (queues). The board is built to stay quiet unless a rule fires.
-- **Viewport:** desktop first (1280 px and wider); reflows to one column below 1080 px.
+- **Viewport:** one column of text on every screen; charts sit side by side from about 900 px.
 - **Non-goals:** explaining causes; intraday management; a full workforce-management system;
   exploration of the raw data.
 
-## Reading journey
+## Three pages, three readers
 
-1. **Orient** — header: what is counted, data to which day, which day is being planned.
-2. **Assess** — the lead gives the planning-day peak-hour decision, current roster, shortfall probability, service target and action threshold. The four huddle checks alongside it can trigger separate investigations. Missing counts, expected ranges or rosters make a check incomplete. A known breach still fires when other items are unavailable.
-3. **Compare** — the seven-day staffing outlook comes first, followed by observed daily calls and the expected ranges. The staffing range describes ordinary demand. Shortfall probability includes exceptional demand.
-4. **Investigate** — 7-day totals for all calls and each topic; select a panel for its numbers; tables behind every chart.
-5. **Act, or decide no action is needed** — a fired rule shows who responds, by when, and how.
+The first version put the board, the argument for it and the proof of it on one page: about 3,500
+words and more than six screens on an action day. Each part was useful to somebody, but the planner had to
+walk past the other two. They are now separate pages of the same edition, with the same data behind them.
 
-A second audience, public visitors, needs to know what the board is before any of that makes
-sense. They get one dismissible "What is this?" line under the masthead (hidden for good once
-dismissed, so the planner's view stays clean) pointing to "The idea in brief" at the start of
-the Reference section: the argument from Marritt's series, why staffing, a demo disclaimer,
-and a map from each requirement to the part of the board that shows it, with jump links.
+| Page | Reader | Question it answers | Leaves out |
+|---|---|---|---|
+| **Board** (default) | The planner at the huddle | What do I do about tomorrow's roster, and does anything else need somebody? | Every explanation, setting and tool |
+| **Why it looks like this** (`#page=why`) | A visitor who wants the idea | Why not an ordinary dashboard? | Settings, model details |
+| **Method** (`#page=method`) | Somebody who wants to check it, change it or test it | Are the numbers, sentences and alarms any good? | — |
+
+**Board, in reading order**
+
+1. **Verdict** for the planning day, in the largest type: keep, add, or offer time off.
+2. **One sentence** with the roster and the chance that decided the verdict. For a roster that is
+   too large that is the chance a smaller one would do, not the shortfall risk.
+3. **What needs somebody today:** only what fired, each with one owner, one deadline and the one
+   response that fits. On a quiet day, one line says that nothing does. Missing data is named and
+   never read as quiet.
+4. **Watch, no action yet:** later days over a threshold, with the date each is decided.
+5. **The evidence:** closed on a quiet day, open when something fired, and limited to the charts
+   of the rules that fired plus the roster. Exact numbers and tables are on Method.
+
+"Explain this board" adds three short notes beside the parts they explain. It is off by default,
+so the teaching never sits in the planner's way.
+
+**Why it looks like this** is five steps on the edition's own data: an ordinary tile, the same days
+against an expected range, the agreed response, the written conclusion, the test of whether it
+changes a decision. The example day is the latest one the tile turned red and the range did not.
 
 ## Metric dictionary
 
@@ -53,32 +71,32 @@ and a map from each requirement to the part of the board that shows it, with jum
 | Agents spare or short | Agents rostered − agents required, at the required quantiles (5%↔95% and 25%↔75% swap ends) | Per day, next 7 days | Zero: the roster exactly covers the need | The comparison made for the reader: the two levels side by side made the weekday–weekend difference the most visible feature |
 | Shortfall risk | P(agents required > agents rostered), including the small chance of an exceptional day | Per day, next 7 days | Action threshold 25% (illustrative) | Printed as a whole percent; "under 1%" / "over 99%" at the ends |
 | Topic limits | Predictive range of a topic's 7 days, widened (Sidak) for the 24 topics checked together | Per topic, 7 days ahead | as 7-day total | The nominal panel-wide false-flag target is 0.27% under independent, calibrated topic forecasts. Topics can share events and the model has no seasonal term. |
-| Rule history | Days on which each rule would have fired, replayed from the ledger over the last 180 days (topics: 114) | Per past run day | Nominal rates: 0.3% for the day and week rules | Today's assumptions and profile used for every past day |
+| Rule history | Days on which each rule would have fired (staffing: on the planning day), replayed from the ledger over the last 180 days (topics: 114) | Per past run day | Nominal rates: 0.3% for the day and week rules | Today's assumptions and profile used for every past day |
 | Ordinary tile / traffic light | Red at ±10% against the same weekday last week; amber when a week is 20% above the previous 4-week average | Per day / per 7 days | the control limits on the same data | Marritt's own example rules; counts only days both ways could judge |
 
 Disclosure: the data describe calls, not people. No individual employee or caller is shown.
 
 ## Panel plan
 
-| Priority | User question | Measure + comparator | Visual | Why here | Detail |
-|---|---|---|---|---|---|
-| Primary | What cover should the planner arrange? What else needs attention? | Planning-day roster against the shortfall and surplus rules, plus four huddle checks | Dated decision with risk, roster source and checks | The primary decision can differ from the response to an unusual day | Fired checks link to the relevant evidence and name the owner, response and deadline |
-| Primary | Was the latest day unusual, and what is expected next? | Calls vs expected range | Range bars with dots; forecast as bars only | Beside the roster on desktop and below it on mobile | Tooltip, keyboard, table |
-| Primary | Does the roster fit? | Agents spare or short (range) around zero; agents rostered as a number | Interval bars on a shared scale centred on zero, short side tinted; risk meter | Beside the volume chart: same days continue | Table; assumption controls full width below both charts, because they change the lead story too |
-| Supporting | Has anything shifted over a week, and where? | 7-day totals vs expected range | Small multiples, flagged panels emphasised | Full width below | Selecting a panel opens its chart and table in place, directly under that panel's row and joined to it like a tab; Escape or Close returns focus to the panel |
-| Supporting | Why limits, not tiles? | Tile and traffic-light flags against limit flags, same data | Tile mock-up, two strips of days, two bars | Below the topics: the comparison Marritt asks for | Table of flagged days |
-| Reference | How often would it have said "act"? | Days fired per rule, replayed | Table and notes | Before the reference cards | Dates of fired days |
-| Reference | What happens when a rule fires? Can I trust the sentences and the model? | Routine, audit, track record | Three cards | Below the fold: read once, then on demand | Audit JSON, model details |
+| Page | User question | Measure + comparator | Visual |
+|---|---|---|---|
+| Board | Does the roster fit? | Cover that keeps the shortfall risk under 25%, as a share of the roster, against both thresholds (over 100% too small, under 85% too large) | Interval bar and mark per day, on a shaded "fits" zone |
+| Board | Was the latest day unusual? | Calls vs expected range, 14 days | Range bars with dots |
+| Board | Has a week or a topic shifted? (only when that rule fired) | 7-day totals vs expected range | Range bars with dots |
+| Why | What does an ordinary dashboard miss? | The same days on a tile and against the range | Tile; range bars over six weeks with the tile's red days marked |
+| Method | How many agents spare or short? | Rostered − required (range) around zero; shortfall risk against 25% | Interval bars and a meter; table; assumptions and own roster below |
+| Method | Calls and forecast | Calls vs expected range, six weeks and the forecast | Range bars; forecast as bars only; tooltip, keyboard, table |
+| Method | Every topic | 7-day totals vs expected range | Small multiples; a panel opens in place |
+| Method | Tiles or limits? | Flags of each on the same data | Tile, two strips of days, two bars, table |
+| Method | How often does it say "act"? | Days fired per rule, replayed | Table and notes |
+| Method | Can I trust it? | Routine, checks on sentences, track record, definitions, test | Text, tables, audit JSON |
 
-Controls: demo tools (view, statements, theme) sit in the small edition line, not in
-the planner's reading path. Statements have three arms: as published (machine-written when the
-run used the language model), rule-based for the same facts, and off. The staffing panel also takes
-the reader's own roster for the next seven days. Four staffing assumptions, an own roster, and the model seed and priors change
-the lead story as well as the staffing chart, so whenever any of them differs from the
-published board a notice at the top lists what changed and offers one reset. When a setting
-changes a fact a published sentence was written from, that sentence is replaced by a
-rule-based one and labelled. While the model re-samples, the previous result stays on
-screen, dimmed, so numbers never mix two states.
+Controls sit on Method, out of the planner's reading path: view (live or invented case), statements
+(as published, rule-based for the same facts, off), theme, four staffing assumptions, own roster,
+model seed and priors. A changed setting also changes the Board, so whenever one differs from the
+published edition a notice at the top of both pages lists what changed and offers one reset. When a
+setting changes a fact a published sentence was written from, that sentence is replaced by a
+rule-based one and labelled. The model is fitted in the browser only once Method has been opened.
 
 The chance of a shortfall is the number the decision turns on, so it has its own encoding:
 a meter on a shared 0–100% scale with the action threshold as a reference line, beside the
@@ -86,8 +104,8 @@ agents spare or short on one shared scale centred on zero.
 
 ## Design direction
 
-- **Metaphor: a daily bulletin** (medium intensity). One sheet of paper with a masthead, the two dates that scope everything in its corners, a lead story whose verdict is the largest type on the page, headlines that state the point, bylines that say who wrote each sentence, and column rules instead of boxes. It fits the argument the board is built on: an authored statement first, the chart as its evidence. Plain labels stay everywhere; nothing in a chart is decorated.
-- **Palette:** [Color Hunt f0e5cf·f7f6f2·c8c6c6·4b6587](https://colorhunt.co/palette/f0e5cff7f6f2c8c6c64b6587). Paper `#F7F6F2` (the sheet), cream `#F0E5CF` (lead story, weekend shading, hovers), ink blue `#4B6587` (data). Text and data tints are steps of the ink blue (`#151C26` text, `#222E3E` recorded calls, `#7387A1` middle half, `#B3BFCD` expected range). Status colours are separate and reserved: alert `#B3372F`, ok `#2F6B3A`, watch `#7A5200`.
+- **Metaphor: a daily bulletin** (medium intensity). One sheet of paper with a masthead, the two dates that scope everything in its corners, a verdict in the largest type on the page, headlines that state the point, bylines that say who wrote each sentence, and column rules instead of boxes. It fits the argument the board is built on: an authored statement first, the chart as its evidence. Plain labels stay everywhere; nothing in a chart is decorated.
+- **Palette:** [Color Hunt f0e5cf·f7f6f2·c8c6c6·4b6587](https://colorhunt.co/palette/f0e5cff7f6f2c8c6c64b6587). Paper `#F7F6F2` (the sheet), cream `#F0E5CF` (explanatory notes, weekend shading, hovers), ink blue `#4B6587` (data). Text and data tints are steps of the ink blue (`#151C26` text, `#222E3E` recorded calls, `#7387A1` middle half, `#B3BFCD` expected range). Status colours are separate and reserved: alert `#B3372F`, ok `#2F6B3A`, watch `#7A5200`.
 - **Type:** [Newsreader](https://fonts.google.com/specimen/Newsreader) for written statements (masthead, verdict, headlines), [Public Sans](https://fonts.google.com/specimen/Public+Sans) for everything computed (labels, numbers, axes, tables). The split carries meaning: serif is a sentence someone wrote, sans is data.
 - **Motion (minimal):** hover and focus feedback; bars slide when an assumption changes; a short fade when the view changes; charts dim while the model re-samples. No count-ups, nothing loops, all of it off under reduced-motion.
 
@@ -95,7 +113,7 @@ agents spare or short on one shared scale centred on zero.
 
 - Surfaces: sheet, cream band, raised (tooltips, inputs). Ink: primary, secondary, muted. Rules: strong (section), hairline (column, grid).
 - Data: recorded calls (dark dot), expected range (light bar with capped ends), middle half (darker bar), zero line (the roster exactly covers the need), meter fill and track for the chance of a shortfall.
-- Status: alert (outside range / act), watch (over-rostered, incomplete, stale, reader's own settings), ok. Always with a word and a shape; never used for data identity.
+- Status: alert (outside range / act), watch (over-rostered, incomplete, stale, reader's own settings), ok; a pale green zone marks where a roster fits. Always with a word and a shape; never used for data identity.
 - Type: six sizes in rem (label, small, body, standfirst, headline, verdict), so the reader's text-size setting applies; chart margins scale with it. Tabular figures in tables and axes.
 - Shape: one 3px radius for controls and notices; sections have none.
 

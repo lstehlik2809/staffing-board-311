@@ -8,7 +8,7 @@ import { addDays, diffDays, dayType, holidayOn, fmtDay } from './calendar.js';
 import { components, quantilesCount, quantileLog, exceedProb } from './predict.js';
 import { fromLog } from './gibbs.js';
 import { rosterFor, capacityCalls } from './staffing.js';
-import { fmtInt, fmtRange, fmtProb, plural } from './format.js';
+import { fmtInt, fmtRange, fmtProb } from './format.js';
 
 // A ledger entry whose fit never converged (final R-hat above this) is not used to judge anything:
 // limits from a sampler that did not settle are not limits.
@@ -95,11 +95,13 @@ export function staffingOutlook({ basis, locked, peakShare, st, rules, rosterAdj
     const shortfallProb = rostered < rosterFor(0, share, st) ? 1 : exceedProb(b.comp, cap);
     const lowRoster = Math.floor(rules.surplusShare * rostered);
     const surplusProb = lowRoster >= 1 ? 1 - exceedProb(b.comp, capacityCalls(lowRoster, share, st)) : 0;
+    // The smallest roster that keeps the shortfall risk below the action threshold.
     // Capacity is measured in whole calls and equality fires the rule.
-    const addAgents = Math.max(0, rosterFor(Math.floor(b.callsAtRisk) + 1, share, st) - rostered);
+    const needAtRisk = rosterFor(Math.floor(b.callsAtRisk) + 1, share, st);
+    const addAgents = Math.max(0, needAtRisk - rostered);
     const status = shortfallProb >= rules.shortfallProb ? 'shortfall'
       : surplusProb >= rules.surplusProb ? 'surplus' : 'holds';
-    return { ...row, lockedCalls: lockedCalls == null ? null : Math.round(lockedCalls), own: own != null, standIn, rostered, capacity: cap, shortfallProb, surplusProb, status, addAgents };
+    return { ...row, lockedCalls: lockedCalls == null ? null : Math.round(lockedCalls), own: own != null, standIn, rostered, capacity: cap, shortfallProb, surplusProb, status, addAgents, needAtRisk, lowRoster };
   });
 }
 
@@ -119,8 +121,14 @@ export const ROUTINE = {
       id: 'staffing',
       check: 'Roster against the forecast',
       name: 'Roster no longer fits the forecast',
-      rule: 'For any of the next 7 days, the chance that required agents exceed rostered agents is 25% or more (or the roster is very likely more than 15% too large).',
-      response: 'Offer overtime or call in the flex pool for that day; if over-rostered, offer voluntary time off or move agents to training.',
+      // Only the planning day fires: its decision is due today. A later day over the threshold
+      // is listed as one to watch, because its forecast will change before its own deadline.
+      rule: 'For the planning day, the chance that required agents exceed rostered agents is 25% or more, or the roster is very likely more than 15% too large. Later days are watched, not acted on, until the day before.',
+      response: 'If too small, offer overtime or call in the flex pool. If too large, offer voluntary time off or move agents to training.',
+      responses: {
+        shortfall: 'Offer overtime or call in the flex pool.',
+        surplus: 'Offer voluntary time off or move agents to training.',
+      },
       responder: 'Duty workforce planner',
       deadline: '16:00 the day before',
     },
@@ -154,6 +162,14 @@ export const ROUTINE = {
   ],
 };
 
+/** Does this day's roster call for a change, up or down? */
+const needsChange = (row) => row?.status === 'shortfall' || row?.status === 'surplus';
+
+/** The one response that fits what fired: a roster that is too small and one that is too large need opposite things. */
+export function responseFor(rule, signal) {
+  return (signal?.kind && rule.responses?.[signal.kind]) || rule.response;
+}
+
 /**
  * Evaluate the four rules.
  * day:   { date, calls, lo, hi, status }             (status 'incomplete' when no usable record)
@@ -162,11 +178,11 @@ export const ROUTINE = {
  * topics: [{ name, latest: { total, lo, hi, status } }]
  */
 export function evaluateSignals({ day, week, outlook, topics }) {
-  const short = outlook.filter((r) => r.status === 'shortfall');
-  const surplus = outlook.filter((r) => r.status === 'surplus');
+  // The first day of the outlook is the planning day, the only one whose decision is due now.
+  const [due, ...later] = outlook;
   const flaggedTopics = topics.filter((t) => t.status === 'above' || t.status === 'below');
   return [
-    { id: 'staffing', incomplete: !outlook.length || outlook.some((r) => r.shortfallProb == null), triggered: short.length + surplus.length > 0, shortfallDays: short.map((r) => r.date), surplusDays: surplus.map((r) => r.date) },
+    { id: 'staffing', incomplete: !outlook.length || outlook.some((r) => r.shortfallProb == null), triggered: needsChange(due), kind: needsChange(due) ? due.status : null, watchDays: later.filter(needsChange).map((r) => r.date) },
     { id: 'day', incomplete: !isJudged(day.status), triggered: day.status === 'above' || day.status === 'below', status: day.status },
     { id: 'week', incomplete: !isJudged(week.status), triggered: week.status === 'above' || week.status === 'below', status: week.status },
     { id: 'topics', incomplete: !topics.length || topics.some((t) => !isJudged(t.status)), triggered: flaggedTopics.length > 0, topics: flaggedTopics.map((t) => t.name) },
@@ -185,39 +201,15 @@ export function huddleStatus(generatedAt, runDate) {
 
 const listNames = (names) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
-/** One line of evidence per rule: brief when clear, complete when fired. Shown on the page. */
-export function ruleEvidence(id, fired, { day, week, outlook, topics, rules }) {
-  if (id === 'staffing') {
-    const rated = outlook.filter((r) => r.shortfallProb != null);
-    if (!rated.length) return 'No roster on file for the next days.';
-    const short = outlook.filter((r) => r.status === 'shortfall');
-    const surplus = outlook.filter((r) => r.status === 'surplus');
-    if (short.length > 2) {
-      const top = short.reduce((a, b) => (b.shortfallProb > a.shortfallProb ? b : a));
-      return `${short.length} of ${rated.length} assessed days at or above ${fmtProb(rules.shortfallProb)}. Highest risk ${fmtProb(top.shortfallProb)} on ${fmtDay(top.date)} (add ${top.addAgents} ${plural(top.addAgents, 'agent', 'agents')}).`;
-    }
-    if (short.length) return `${short.map((r) => `${fmtDay(r.date)}: ${fmtProb(r.shortfallProb)} shortfall risk, add ${r.addAgents} ${plural(r.addAgents, 'agent', 'agents')}`).join('; ')}.`;
-    if (surplus.length) return `Very likely over-rostered on ${surplus.map((r) => fmtDay(r.date)).join(', ')}.`;
-    const worst = rated.reduce((a, b) => (b.shortfallProb > a.shortfallProb ? b : a));
-    return `Highest shortfall risk ${fmtProb(worst.shortfallProb, rules.shortfallProb)} on ${fmtDay(worst.date)}. Act at ${fmtProb(rules.shortfallProb)}.`;
-  }
-  if (id === 'day') {
-    if (day.calls == null) return `${fmtDay(day.date)} has no usable record.`;
-    if (!isJudged(day.status)) return `${fmtDay(day.date)} had ${fmtInt(day.calls)} calls. Its expected range is unavailable.`;
-    return fired
-      ? `${fmtDay(day.date)}: ${fmtInt(day.calls)} calls, ${day.status} the expected ${fmtRange(day.lo, day.hi)}.`
-      : `${fmtDay(day.date)}: ${fmtInt(day.calls)} calls.`;
-  }
-  if (id === 'week') {
-    if (week.total == null) return 'The last 7 days include a day with no usable record.';
-    if (!isJudged(week.status)) return `The 7-day total is ${fmtInt(week.total)} calls. Its expected range is unavailable.`;
-    return fired
-      ? `7 days to ${fmtDay(week.end)}: ${fmtInt(week.total)} calls, ${week.status} the expected ${fmtRange(week.lo, week.hi)}.`
-      : `7 days to ${fmtDay(week.end)}: ${fmtInt(week.total)} calls.`;
-  }
-  const flagged = topics.filter((t) => t.status === 'above' || t.status === 'below');
-  if (!flagged.length) return `${topics.filter((t) => isJudged(t.status)).length} of ${topics.length} topics assessed.`;
-  return `${flagged.length} of ${topics.length}: ${flagged.map((t) => `${t.name} (${t.status})`).join('; ')}.`;
+/**
+ * The uncertainty behind the planning-day verdict, as the exact phrase a statement must use:
+ * the chance that decided it. A roster that is too large is not explained by its shortfall risk.
+ */
+export function chancePhrase(row, rules) {
+  if (!row || row.shortfallProb == null) return null;
+  return row.status === 'surplus'
+    ? `${fmtProb(row.surplusProb)} chance that ${fmtInt(row.lowRoster ?? Math.floor(rules.surplusShare * row.rostered))} or fewer agents would be enough`
+    : `${fmtProb(row.shortfallProb, rules.shortfallProb)} chance of falling short`;
 }
 
 /**
@@ -227,20 +219,11 @@ export function ruleEvidence(id, fired, { day, week, outlook, topics, rules }) {
  */
 export function whatFired(id, { day, week, outlook, topics, rules }) {
   if (id === 'staffing') {
-    const short = outlook.filter((r) => r.status === 'shortfall');
-    const surplus = outlook.filter((r) => r.status === 'surplus');
-    const parts = [];
-    let key = null;
-    if (short.length) {
-      const top = short.reduce((a, b) => (b.shortfallProb > a.shortfallProb ? b : a));
-      key = fmtProb(top.shortfallProb);
-      parts.push(`${short.length} of the next ${outlook.length} days at or above the ${fmtProb(rules.shortfallProb)} action threshold, highest shortfall risk ${key} on ${fmtDay(top.date)}`);
-    }
-    if (surplus.length) {
-      if (!key) key = fmtDay(surplus[0].date);
-      parts.push(`the roster is very likely too large on ${listNames(surplus.map((r) => fmtDay(r.date)))}`);
-    }
-    return { text: parts.join('; '), key };
+    const due = outlook[0];
+    const phrase = chancePhrase(due, rules);
+    return due.status === 'surplus'
+      ? { text: `the roster for ${fmtDay(due.date)} is very likely too large: ${phrase}`, key: fmtProb(due.surplusProb) }
+      : { text: `the roster for ${fmtDay(due.date)} is too small: ${phrase}`, key: fmtProb(due.shortfallProb) };
   }
   if (id === 'day') {
     return { text: `${fmtDay(day.date)} had ${fmtInt(day.calls)} calls, ${statusPhrase(day.status)}`, key: fmtInt(day.calls) };
@@ -269,6 +252,8 @@ function statusPhrase(status) {
 export function buildFacts({ asOf, planningDay, day, week, pastWindow, nextDay, outlook, topics, signals, rules }) {
   const rated = outlook.filter((r) => r.shortfallProb != null);
   const worst = rated.reduce((a, b) => (b.shortfallProb > (a ? a.shortfallProb : -1) ? b : a), null);
+  const over = outlook.filter((r) => r.status === 'surplus');
+  const due = outlook.find((r) => r.date === planningDay) || null;
   const flagged = topics.filter((t) => t.status === 'above' || t.status === 'below');
   const routine = Object.fromEntries(ROUTINE.rules.map((r) => [r.id, r]));
   const triggered = signals.filter((s) => s.triggered).map((s) => s.id);
@@ -281,7 +266,7 @@ export function buildFacts({ asOf, planningDay, day, week, pastWindow, nextDay, 
     ...(incomplete.length ? { incomplete_checks: incomplete } : {}),
     triggered_rules: triggered.map((id) => {
       const w = whatFired(id, { day, week, outlook, topics, rules });
-      return { rule: routine[id].name, what_fired: w.text, key_figure: w.key, defined_response: routine[id].response, responder: routine[id].responder };
+      return { rule: routine[id].name, what_fired: w.text, key_figure: w.key, defined_response: responseFor(routine[id], signals.find((s) => s.id === id)), responder: routine[id].responder };
     }),
     volume: {
       latest_day: fmtDay(day.date),
@@ -314,9 +299,17 @@ export function buildFacts({ asOf, planningDay, day, week, pastWindow, nextDay, 
         return rated.length === outlook.length ? `${k === 0 ? 'none' : k} of the next ${outlook.length} days`
           : `${k === 0 ? 'none' : k} of the ${rated.length} assessed days`;
       })(),
-      days_over_rostered: outlook.filter((r) => r.status === 'surplus').length,
+      days_over_rostered: over.length,
+      ...(over.length ? { over_rostered_phrase: over.length === 1 ? `${fmtDay(over[0].date)} is very likely over-rostered` : `${over.length} days are very likely over-rostered` } : {}),
       highest_shortfall_risk: worst ? { day: fmtDay(worst.date), shortfall_risk: fmtProb(worst.shortfallProb, rules.shortfallProb) } : null,
-      planning_day_shortfall_risk: rated.length && rated[0].date === planningDay ? fmtProb(rated[0].shortfallProb, rules.shortfallProb) : null,
+      // the decision the headline is about: the planning day only
+      decision: {
+        day: fmtDay(planningDay),
+        verdict: { holds: 'roster holds', shortfall: 'roster too small', surplus: 'roster very likely too large' }[due?.status] || 'no roster on file',
+        agents_rostered: due?.rostered == null ? null : fmtInt(due.rostered),
+        chance_phrase: chancePhrase(due, rules),
+        ...(due?.status === 'shortfall' ? { agents_that_keep_risk_below_threshold: fmtInt(due.rostered + due.addAgents) } : {}),
+      },
     },
     topics: {
       topics_tracked: topics.length,

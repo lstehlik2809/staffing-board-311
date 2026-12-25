@@ -7,7 +7,7 @@ const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-red
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
 /** 7-day totals with their expected ranges, plus the range for the next 7 days. */
-function Blocks({ blocks, next, width, height, axis = false }) {
+export function Blocks({ blocks, next, width, height, axis = false }) {
   const all = next ? [...blocks, { ...next, total: null, status: 'forecast' }] : blocks;
   const vals = all.flatMap((b) => [b.lo, b.hi, b.total]).filter((v) => v != null);
   if (!vals.length || width <= 0) return <svg width="100%" height={height} />;

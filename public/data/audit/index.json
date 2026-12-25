@@ -1,10 +1,31 @@
 [
   {
-    "id": "live-2026-12-25",
-    "generatedAt": "2026-12-25T14:42:17.659Z",
+    "id": "scenario-rise",
+    "generatedAt": "2026-12-25T16:58:07.690Z",
     "source": "llm",
-    "factsHash": "192bda3128ca12bc",
+    "factsHash": "01327e59e8c36e45",
+    "file": "scenario-rise.json"
+  },
+  {
+    "id": "live-2026-12-25",
+    "generatedAt": "2026-12-25T16:57:56.016Z",
+    "source": "llm",
+    "factsHash": "48332adee25d8aaf",
     "file": "live-2026-12-25.json"
+  },
+  {
+    "id": "scenario-jump",
+    "generatedAt": "2026-12-25T16:57:28.049Z",
+    "source": "llm",
+    "factsHash": "666bded779ec4787",
+    "file": "scenario-jump.json"
+  },
+  {
+    "id": "scenario-quiet",
+    "generatedAt": "2026-12-25T16:56:52.194Z",
+    "source": "llm",
+    "factsHash": "e756d3ebde4cca94",
+    "file": "scenario-quiet.json"
   },
   {
     "id": "live-2026-12-24",
@@ -180,27 +201,6 @@
     "source": "llm",
     "factsHash": "a6e828f1f249c4cf",
     "file": "live-2026-11-29.json"
-  },
-  {
-    "id": "scenario-rise",
-    "generatedAt": "2026-11-29T12:03:15.412Z",
-    "source": "llm",
-    "factsHash": "0840576ba545035d",
-    "file": "scenario-rise.json"
-  },
-  {
-    "id": "scenario-jump",
-    "generatedAt": "2026-11-29T12:02:02.132Z",
-    "source": "llm",
-    "factsHash": "be8013177c0e4f2c",
-    "file": "scenario-jump.json"
-  },
-  {
-    "id": "scenario-quiet",
-    "generatedAt": "2026-11-29T12:01:11.371Z",
-    "source": "llm",
-    "factsHash": "c7f7c564e9603795",
-    "file": "scenario-quiet.json"
   },
   {
     "id": "live-2026-11-28",

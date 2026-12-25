@@ -54,7 +54,7 @@ export default function StaffingPanel({ outlook, planningDay, lockedFrom, ready,
   const left = dayW + rosW;
   const riskW = narrow ? 54 : 64;      // the 0–100% meter
   const pctW = 42 * k;                 // the printed percentage
-  const statusW = narrow ? 0 : 96 * k;
+  const statusW = narrow ? 0 : 118 * k;
   const gap = 16;
   const right = gap + riskW + pctW + statusW;
   const spares = outlook.map(spareOf);

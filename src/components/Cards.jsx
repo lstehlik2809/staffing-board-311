@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { IconOk, IconAlert, jumpTo } from '../lib/ui.jsx';
+import { IconOk, IconAlert } from '../lib/ui.jsx';
 import { fmtDay, fmtDayLong, diffDays } from '../model/calendar.js';
 import { fmtInt } from '../model/format.js';
 import { Q } from '../model/config.js';
@@ -9,81 +9,6 @@ import { Q } from '../model/config.js';
 
 const pct = (a, n) => (n ? `${Math.round((100 * a) / n)}%` : '—');
 const nyTime = (iso) => new Date(iso).toLocaleString('en-GB', { timeZone: 'America/New_York', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-const SERIES = [
-  ['Dashboards without decisions', 'https://andrewmarritt.substack.com/p/dashboards-without-decisions'],
-  ['The hidden costs of dashboards', 'https://andrewmarritt.substack.com/p/the-hidden-costs-of-dashboards'],
-  ['What to do when you have to build a dashboard', 'https://andrewmarritt.substack.com/p/what-to-do-when-you-have-to-build'],
-];
-
-// Each of Marritt's requirements, what this board does about it, and where to see it.
-const IDEAS = [
-  ['A routine first', 'Four rules, each with a defined response, an owner and a deadline.', 'The routine', 'routine-h'],
-  ['Control limits, not traffic lights', 'Every day is judged against the range the model expected the day before.', 'Daily calls', 'vol-h'],
-  ['A forecast only as a band', 'The bars after the line are forecast ranges; no line is drawn to second-guess.', 'Daily calls', 'vol-h'],
-  ['A sentence the chart visibly supports', 'Machine-written from numbers computed in code, checked by code, labelled and logged.', 'How the statements are written', 'audit-h'],
-  ['The comparison made for the reader', 'The staffing chart plots agents spare or short against the roster, so nobody has to subtract two bars by eye.', 'Staffing', 'staff-h'],
-  ['The ordinary dashboard, for comparison', 'The same data as a tile and a traffic light, and what each would have flagged.', 'The comparison', 'contrast-h'],
-  ['How often it would have said “act”', 'The four rules replayed over the past, from forecasts that had no later data.', 'How often would it have fired?', 'history-h'],
-  ['Test whether it changes decisions', 'Machine-written, rule-based or no statements, and invented scenarios, for a read–judge–decide test.', 'Test it before you trust it', 'test-h'],
-  ['A model you can check', 'The Bayesian model is fitted again in your browser and compared with the published forecast.', 'Is the forecast any good?', 'model-h'],
-];
-
-/** The story behind the board, for visitors: why it exists and where each idea shows up. */
-export function IdeaInBrief({ live }) {
-  return (
-    <section className="idea" aria-labelledby="idea-h">
-      <div className="idea-story">
-        <p className="kicker">The idea in brief · about a minute to read</p>
-        <h2 id="idea-h">Most HR dashboards shouldn’t be built. This one tries to earn its place.</h2>
-        <p>
-          In a three-part series on dashboards in people analytics, Andrew Marritt argues that most HR dashboards fail a
-          simple economic test: their data changes more slowly than the decisions they are meant to support, and every
-          reader is left to interpret the numbers alone, noise included. When a dashboard is built anyway, he says, it needs
-          a routine around it, control limits, forecasts shown only as a band, and a sentence on each chart saying what it
-          shows. A language model may write that sentence, but only if the numbers come from code, the uncertainty is
-          stated, the text is labelled, and someone tests whether it changes decisions.
-        </p>
-        <p>
-          This board applies those ideas to one question for a contact-centre planner. Does
-          tomorrow’s roster still fit the forecast? Shift staffing is one of the few people-related uses where Marritt thinks
-          a live display can pay off, because demand changes faster than the roster decision, and a quiet board is a good
-          outcome.
-        </p>
-        <p><b>To try this with your team,</b> bring the planner’s actual peak-hour roster and a record of calls offered,
-          including calls abandoned before answer. Check arrivals by time of day, handle time and time off the phones.
-          Agree how much shortfall risk justifies calling in cover while someone can still change the shift.
-          Replay that rule on past shifts and compare its recommendations with queues, service levels and overtime.</p>
-        <p className="idea-note">
-          {live
-            ? 'It runs every day on live NYC 311 call data, but it is a demonstration: NYC 311 does not use it, and the routine, thresholds and staffing assumptions are illustrative.'
-            : 'You are looking at invented data for a usability test. The live board runs every day on NYC 311 call data; NYC 311 does not use it, and the routine, thresholds and staffing assumptions are illustrative.'}
-        </p>
-        <p className="idea-note">
-          Read the series:{' '}
-          {SERIES.map(([title, href], i) => (
-            <React.Fragment key={href}>
-              {i > 0 && ' · '}
-              <a href={href} target="_blank" rel="noopener noreferrer">{title}<span className="sr-only"> (opens in a new tab)</span></a>
-            </React.Fragment>
-          ))}
-        </p>
-      </div>
-      <div className="idea-map">
-        <p className="kicker">Where each idea shows up</p>
-        <ul>
-          {IDEAS.map(([idea, how, where, id]) => (
-            <li key={idea}>
-              <span className="i-name">{idea}</span>
-              <span className="i-how">{how}</span>
-              <button className="btn link" type="button" onClick={() => jumpTo(id)}>{where} ↓</button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
 
 export function RoutineCard({ routine, hs }) {
   return (
@@ -113,23 +38,22 @@ export function RoutineCard({ routine, hs }) {
 
 const CHECKS = [
   'Every number in a sentence, in digits or in words, appears character for character in the inputs.',
-  'The verdict phrase matches the rule outcome (within, above or below the expected range).',
-  'The chart headlines name the day, the count and the range that the chart shows.',
-  '“No action needed” must be followed by its evidence: the latest day’s calls and the highest shortfall risk, each with its day.',
-  '“Action needed” must say what fired, with its key figure, and who responds; a flagged topic must come with its calls and expected range.',
-  'Each result is stated once: no “none are outside; all are within”.',
-  'No causes, no trend words, and no advice beyond a rule’s defined response.',
+  'The sentence under the verdict names the planning day, the agents rostered and the chance that decided it. A roster that is too large cannot be explained by its shortfall risk.',
+  'The roster title must say so when a day is very likely over-rostered.',
+  'The calls title names the day, the count and the range that the chart shows, with the verdict phrase the rule produced.',
+  'A flagged topic must come with its calls and expected range; no result is stated twice.',
+  'No causes, no trend words and no advice.',
   'Word limits are respected; one retry, then a rule-based sentence is published instead.',
 ];
 
-export function AuditCard({ narrative, facts, base, id }) {
+export function AuditCard({ narrative, facts, base }) {
   const llm = narrative.source === 'llm';
   return (
-    <section className="ref" aria-labelledby="audit-h" id={id}>
+    <section className="ref" aria-labelledby="audit-h">
       <h2 id="audit-h">How the statements are written</h2>
       <p className="lede">
         A language model writes the sentences; it does no analysis. The statistical model and the rules, in code, decide what is unusual.
-        Every sentence also exists as a rule-based version for the same facts, so the two can be compared: choose “Rule-based, same facts” under Statements.
+        Every sentence also exists as a rule-based version for the same facts, so the two can be compared: choose “Rule-based, same facts” under Statements at the top of this page.
       </p>
       <dl className="kv">
         <dt>Written by</dt>
@@ -259,7 +183,7 @@ export function ModelCard({ board, fit, fitCfg, setFitCfg, verification, default
   );
 }
 
-export function Notes({ board, base, scenarios, setView, stmt, setStmt }) {
+export function Notes({ board, base, scenarios, openCase, setStmt }) {
   const s = board.source;
   const live = board.mode === 'live';
   return (
@@ -291,7 +215,7 @@ export function Notes({ board, base, scenarios, setView, stmt, setStmt }) {
           <h2 id="test-h">Test it before you trust it</h2>
           <p className="lede">Show the board to three people who would use it and ask, in this order:</p>
           <ol>
-            <li><b>Read.</b> How many calls were there on the latest day?</li>
+            <li><b>Read.</b> How many calls were there on the latest day? (On a quiet board, open the evidence first.)</li>
             <li><b>Judge.</b> Is that unusual? What makes you say so?</li>
             <li><b>Decide.</b> How many agents would you roster for the planning day? What else needs attention, who owns it and by when?</li>
           </ol>
@@ -305,10 +229,11 @@ export function Notes({ board, base, scenarios, setView, stmt, setStmt }) {
           </p>
           <ul className="plain">
             {scenarios.map((sc) => (
-              <li key={sc.id}><button className="btn link" type="button" onClick={() => { setView(sc.id); window.scrollTo(0, 0); }}>{sc.label}</button></li>
+              <li key={sc.id}><button className="btn link" type="button" onClick={() => openCase(sc.id)}>{sc.label}</button></li>
             ))}
-            {!live && <li><button className="btn link" type="button" onClick={() => setView('live')}>Back to live data</button></li>}
           </ul>
+          <p style={{ marginTop: 8 }}><b>To try this with your own team,</b> bring the planner’s actual peak-hour roster and a record of calls offered, including calls abandoned before answer.
+            Agree how much shortfall risk justifies calling in cover while someone can still change the shift, then replay that rule on past shifts.</p>
           <details><summary>Facilitator notes · open after the decision</summary>
             <ul className="plain">{scenarios.map((sc) => <li key={sc.id}><b>{sc.label}.</b> {sc.summary.charAt(0).toUpperCase() + sc.summary.slice(1)}</li>)}</ul>
           </details>
@@ -327,7 +252,7 @@ export function Notes({ board, base, scenarios, setView, stmt, setStmt }) {
 const shareOf = (a, n) => (n ? `${((100 * a) / n).toFixed(a / n < 0.1 ? 1 : 0)}%` : '—');
 
 const HISTORY_ROWS = [
-  ['staffing', 'Roster against the forecast', 'Rebuilt from the stand-in roster and the forecasts held at the time.'],
+  ['staffing', 'Roster against the forecast', 'Planning day only, as on the board. Rebuilt from the stand-in roster and the forecasts held at the time.'],
   ['day', 'Latest day against its expected range', 'About 1 day in 370 is expected for an ordinary day.'],
   ['week', 'Last 7 days against their expected range', 'Overlapping weeks, so one event counts on several days.'],
   ['topics', 'Call topics against their expected ranges', 'Any of the topics; limits widened for the whole panel.'],
@@ -339,7 +264,6 @@ export function HistoryCard({ history: h }) {
   const day = R.day;
   return (
     <section className="history" aria-labelledby="history-h">
-      <p className="kicker">Reference · how often would it have fired?</p>
       <h2 className="headline" id="history-h">
         At least one rule fired on {h.any.fired} of {h.any.tested} fully assessed days, in {h.any.episodes} {h.any.episodes === 1 ? 'stretch' : 'stretches'}.
       </h2>

@@ -175,6 +175,12 @@ test('rules: a roster below the forecast fires the staffing rule; a roster above
   const week = { start: addDays(fit.lastDate, -6), end: fit.lastDate, total: 700, lo: 600, hi: 800, status: 'within' };
   const sig = evaluateSignals({ day, week, outlook: tight, topics: [] });
   assert.deepEqual(sig.filter((s) => s.triggered).map((s) => s.id), ['staffing']);
+  assert.equal(sig[0].kind, 'shortfall');
+  assert.equal(sig[0].watchDays.length, 6);
+  // a later day over the threshold is watched, not acted on: its own decision is not due yet
+  const later = evaluateSignals({ day, week, outlook: [{ ...ample[0], status: 'holds' }, ...tight.slice(1)], topics: [] })[0];
+  assert.equal(later.triggered, false);
+  assert.deepEqual(later.watchDays, tight.slice(1).map((r) => r.date));
 });
 
 test('incomplete records are set aside, not counted as demand', () => {
@@ -222,32 +228,43 @@ const boardFile = new URL('../public/data/board.json', import.meta.url);
 const loadBoard = () => JSON.parse(fs.readFileSync(boardFile, 'utf8'));
 const NUM_RE = /\d[\d,]*(?:\.\d+)?%?/g;
 
-test('statement checks: an empty "no action" headline and a redundant topics title fail', () => {
+test('statement checks: a headline without its evidence and a redundant topics title fail', () => {
   if (!fs.existsSync(boardFile)) return;
   const facts = assessedBoard().facts;
-  if (facts.overall !== 'no_rule_triggered' || facts.topics.topics_outside_expected_range !== 0) return;
+  // a roster that holds, whatever today's board says
+  facts.staffing.decision = { day: 'Fri 13 Mar', verdict: 'roster holds', agents_rostered: '138', chance_phrase: '5% chance of falling short' };
+  facts.topics = { topics_tracked: 24, topics_outside_expected_range: 0, outside: [] };
   const good = templateStatements(facts);
+  assert.equal(good.headline, '138 agents are rostered for the busiest hour on Fri 13 Mar, with a 5% chance of falling short. Extra cover is called in at 25%.');
   assert.deepEqual(checkTemplateStatements(good, facts).problems, []);
-  // verdict only
-  const empty = { ...good, headline: 'No action needed. No rule was triggered.' };
-  assert.ok(validateStatements(empty, facts).some((p) => p.startsWith('headline: after "No action needed."')));
-  // the threshold is not evidence: "25%" must not count as the "5%" risk
-  const threshold = { ...good, headline: `No action needed. None of the next ${facts.outlook_days} days reaches the ${facts.staffing.action_threshold} action threshold.` };
-  assert.ok(validateStatements(threshold, facts).some((p) => p.startsWith('headline: after "No action needed."')));
-  // the roster's margin alone is not enough: the latest day's calls must be there too
-  const risk = facts.staffing.highest_shortfall_risk;
-  const riskOnly = { ...good, headline: `No action needed. The highest shortfall risk is ${risk.shortfall_risk}, on ${risk.day}.` };
-  assert.ok(validateStatements(riskOnly, facts).some((p) => p.includes('the latest day’s calls')));
-  // both pieces of evidence, each with its day
-  const fv = facts.volume;
-  const both = { ...good, headline: `No action needed. ${fv.latest_day} had ${fv.latest_day_calls} calls, ${fv.latest_day_status}, and the highest shortfall risk is ${risk.shortfall_risk}, on ${risk.day}.` };
-  assert.ok(!validateStatements(both, facts).some((p) => p.startsWith('headline:')), JSON.stringify(validateStatements(both, facts)));
+  // the verdict alone, or the threshold in place of the risk, is not evidence
+  const empty = { ...good, headline: 'The roster for Fri 13 Mar holds.' };
+  assert.ok(validateStatements(empty, facts).some((p) => p.includes('must give the agents rostered')));
+  const threshold = { ...good, headline: '138 agents are rostered for Fri 13 Mar, below the 25% action threshold.' };
+  assert.ok(validateStatements(threshold, facts).some((p) => p.includes('5% chance of falling short')));
   // "none outside; all within" says the same thing twice
   const v = facts.volume, n = facts.topics.topics_tracked;
   const redundant = { ...good, topics_title: `The 7-day total of ${v.last_7_days_total} calls was ${v.last_7_days_status}. None of the ${n} topics are outside the expected range; all are within the expected range.` };
   assert.ok(validateStatements(redundant, facts).some((p) => p.includes('without also saying')));
   const once = { ...good, topics_title: `The 7-day total of ${v.last_7_days_total} calls was ${v.last_7_days_status}. All ${n} topics are within the expected range.` };
   assert.deepEqual(validateStatements(once, facts), []);
+});
+
+test('statement checks: a roster that is too large must be reported as such, with the chance that decided it', () => {
+  if (!fs.existsSync(boardFile)) return;
+  const facts = assessedBoard().facts;
+  facts.staffing.decision = { day: 'Sat 26 Dec', verdict: 'roster very likely too large', agents_rostered: '58', chance_phrase: '77% chance that 49 or fewer agents would be enough' };
+  facts.staffing.days_with_shortfall_risk = 0;
+  facts.staffing.days_over_rostered = 1;
+  facts.staffing.over_rostered_phrase = 'Sat 26 Dec is very likely over-rostered';
+  facts.staffing.highest_shortfall_risk = { day: 'Thu 31 Dec', shortfall_risk: '5%' };
+  facts.staffing.days_at_or_above_threshold_phrase = 'none of the next 7 days';
+  const good = templateStatements(facts);
+  assert.equal(good.headline, '58 agents are rostered for the busiest hour on Sat 26 Dec, and there is a 77% chance that 49 or fewer agents would be enough.');
+  assert.ok(!validateStatements(good, facts).some((p) => /^(headline|staffing_title)/.test(p)), JSON.stringify(validateStatements(good, facts)));
+  // the published title of 25 Dec 2026, which left out why the rule had fired
+  const silent = { ...good, staffing_title: 'The highest shortfall risk is 5% on Thu 31 Dec; none of the next 7 days are at or above the 25% action threshold.' };
+  assert.ok(validateStatements(silent, facts).some((p) => p.includes('Sat 26 Dec is very likely over-rostered')));
 });
 
 test('statement checks: spelled-out numbers are checked too', () => {
@@ -304,7 +321,8 @@ test('a known signal survives incomplete coverage and unchecked topics are never
   assert.ok(facts.incomplete_checks.length >= 2);
   assert.equal(facts.topics.topics_assessed, 0);
   const words = templateStatements(facts);
-  assert.match(words.headline, /Action needed/);
+  assert.match(words.headline, /No roster is on file/);
+  assert.equal(facts.triggered_rules.length, 1, 'the day that was above its range is still reported');
   assert.match(words.topics_title, /0 of 1 topics/);
   assert.doesNotMatch(words.topics_title, /All 1 topics are within/);
   assert.match(words.volume_title, /1 of the 1 assessed days/);
@@ -318,13 +336,14 @@ test('deterministic staffing fallback fits the budget on over-rostered days', ()
   facts.staffing.days_with_shortfall_risk = 0;
   facts.staffing.days_at_or_above_threshold_phrase = 'none of the next 7 days';
   facts.staffing.days_over_rostered = 2;
+  facts.staffing.over_rostered_phrase = '2 days are very likely over-rostered';
   facts.staffing.highest_shortfall_risk = { day: 'Sat 26 Dec', shortfall_risk: 'under 1%' };
   facts.staffing.days = Array.from({ length: 7 }, (_, i) => ({ day: 'Sat 26 Dec', shortfall_risk: 'under 1%', status: i < 2 ? 'roster very likely too large' : 'roster holds' }));
   const tpl = templateStatements(facts);
   assert.match(tpl.staffing_title, /under 1% on Sat 26 Dec/);
   assert.match(tpl.staffing_title, /none of the next 7 days is at or above 25%/);
-  assert.match(tpl.staffing_title, /2 days very likely over-rostered/);
-  assert.ok(tpl.staffing_title.trim().split(/\s+/).length <= 30, tpl.staffing_title);
+  assert.match(tpl.staffing_title, /2 days are very likely over-rostered/);
+  assert.ok(tpl.staffing_title.trim().split(/\s+/).length <= 40, tpl.staffing_title);
   assert.ok(!validateStatements(tpl, facts).some((p) => p.startsWith('staffing_title:')));
 });
 

@@ -1,21 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULTS, WIDER_PRIORS } from './model/config.js';
-import { addDays, diffDays, fmtDay } from './model/calendar.js';
-import { staffingOutlook, evaluateSignals, buildFacts, huddleStatus, volumeWindow } from './model/board.js';
+import { fmtDay } from './model/calendar.js';
+import { staffingOutlook, evaluateSignals, buildFacts, huddleStatus, volumeWindow, ROUTINE } from './model/board.js';
 import { templateStatements } from './model/statements.js';
-import VolumeChart from './components/VolumeChart.jsx';
-import StaffingPanel, { Assumptions, SERVICE_LEVELS } from './components/StaffingPanel.jsx';
-import TopicsGrid from './components/TopicsGrid.jsx';
-import StatusBand, { Byline } from './components/StatusBand.jsx';
-import ContrastPanel from './components/ContrastPanel.jsx';
-import { RoutineCard, AuditCard, ModelCard, Notes, IdeaInBrief, HistoryCard } from './components/Cards.jsx';
+import { dayContrast } from './model/contrast.js';
+import { SERVICE_LEVELS } from './components/StaffingPanel.jsx';
+import Board from './pages/Board.jsx';
+import Why from './pages/Why.jsx';
+import Method from './pages/Method.jsx';
 import { jumpTo } from './lib/ui.jsx';
 
-// The "What is this?" line under the masthead is for first-time visitors; once
-// hidden it stays hidden for that browser (a convenience, so failures are ignored).
-const ABOUT_KEY = 'staffing-board:about-hidden';
-const readAboutHidden = () => { try { return window.localStorage.getItem(ABOUT_KEY) === '1'; } catch { return false; } };
-const storeAboutHidden = () => { try { window.localStorage.setItem(ABOUT_KEY, '1'); } catch { /* private mode: hide for this visit only */ } };
+// Three pages for three readers: the planner, somebody who wants to know why the board looks
+// like this, and somebody who wants to check it. The published edition behind them is one.
+const PAGES = [['board', 'Board'], ['why', 'Why it looks like this'], ['method', 'Method']];
 
 const BASE = import.meta.env.BASE_URL;
 const nyToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
@@ -28,14 +25,17 @@ const readHash = () => {
   const q = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const st = q.get('statements');
   const view = Object.keys(CASES).find((id) => CASES[id] === q.get('case')) || q.get('view') || 'live';
-  return { view, stmt: st === 'off' ? 'off' : st === 'rules' ? 'rules' : 'written' };
+  const page = PAGES.some(([id]) => id === q.get('page')) ? q.get('page') : 'board';
+  return { page, view, stmt: st === 'off' ? 'off' : st === 'rules' ? 'rules' : 'written' };
 };
 
-// What each chart is, in plain words. Shown as the title when statements are off.
-const NEUTRAL = {
-  volume_title: 'Daily calls and the range expected the day before',
-  staffing_title: 'Agents spare or short against the roster over the next days',
-  topics_title: '7-day call totals: all calls and the highest-volume topics',
+const hashFor = ({ page, view, stmt }) => {
+  const q = new URLSearchParams();
+  if (page !== 'board') q.set('page', page);
+  if (CASES[view]) q.set('case', CASES[view]);
+  else if (view !== 'live') q.set('view', view);
+  if (stmt !== 'written') q.set('statements', stmt);
+  return q.toString();
 };
 
 async function getJson(url) {
@@ -53,6 +53,7 @@ const defaultsOf = (b) => {
 
 export default function App() {
   const initial = useMemo(readHash, []);
+  const [page, setPage] = useState(initial.page);
   const [view, setView] = useState(initial.view);
   const [stmt, setStmt] = useState(initial.stmt);
   const showStatements = stmt !== 'off';
@@ -65,23 +66,42 @@ export default function App() {
   const [fitCfg, setFitCfg] = useState(null);
   const [fit, setFit] = useState({ status: 'idle', result: null, boardId: null });
   const workerRef = useRef(null);
-  const [aboutHidden, setAboutHidden] = useState(readAboutHidden);
+  const [explain, setExplain] = useState(false);
+  const pendingJump = useRef(null);
+  const mainRef = useRef(null);
+  // The model is fitted in the browser only for a reader who opens Method: the Board shows the
+  // published figures, and a phone should not spend seconds of computing on a page that needs none.
+  const [wantFit, setWantFit] = useState(initial.page === 'method');
+  useEffect(() => { if (page === 'method') setWantFit(true); }, [page]);
 
-  // ---- view state in the URL, so a test scenario can be shared as a link
+  // ---- page and view state in the URL, so a page or a test case can be shared as a link.
+  // A change of page is a step in the browser's history; a change of case or statements is not.
   useEffect(() => {
-    const q = new URLSearchParams();
-    if (CASES[view]) q.set('case', CASES[view]);
-    else if (view !== 'live') q.set('view', view);
-    if (stmt !== 'written') q.set('statements', stmt);
-    const hash = q.toString();
-    window.history.replaceState(null, '', hash ? `#${hash}` : window.location.pathname + window.location.search);
-  }, [view, stmt]);
+    const hash = hashFor({ page, view, stmt });
+    if (hash === window.location.hash.replace(/^#/, '')) return;
+    const url = hash ? `#${hash}` : window.location.pathname + window.location.search;
+    window.history[readHash().page === page ? 'replaceState' : 'pushState'](null, '', url);
+  }, [page, view, stmt]);
 
   useEffect(() => {
-    const onHash = () => { const h = readHash(); setView(h.view); setStmt(h.stmt); };
+    const onHash = () => { const h = readHash(); setPage(h.page); setView(h.view); setStmt(h.stmt); };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  // A new page starts at its top, or at the part the reader asked for.
+  const shown = useRef(page);
+  useEffect(() => {
+    document.title = page === 'board' ? '311 Staffing Board' : `${PAGES.find(([id]) => id === page)[1]} · 311 Staffing Board`;
+    if (shown.current === page) return;
+    shown.current = page;
+    const id = pendingJump.current;
+    pendingJump.current = null;
+    window.scrollTo(0, 0);
+    // Charts take their height only once they know their width, so the jump waits for them.
+    if (id) setTimeout(() => jumpTo(id, { instant: true }), 120);
+    else if (mainRef.current) mainRef.current.focus({ preventScroll: true });
+  }, [page]);
 
   useEffect(() => {
     if (theme === 'auto') delete document.documentElement.dataset.theme;
@@ -108,7 +128,7 @@ export default function App() {
 
   // ---- fit the model in a worker: same code, same seed as the pipeline
   useEffect(() => {
-    if (!board || !fitCfg) return undefined;
+    if (!board || !fitCfg || !wantFit) return undefined;
     if (workerRef.current) workerRef.current.terminate();
     const worker = new Worker(new URL('./worker/fit.worker.js', import.meta.url), { type: 'module' });
     workerRef.current = worker;
@@ -142,7 +162,7 @@ export default function App() {
       rules: board.staffing.rules,
     });
     return () => worker.terminate();
-  }, [board, fitCfg]);
+  }, [board, fitCfg, wantFit]);
 
   const defaultCfg = useMemo(() => (board ? { seed: board.model.sampler.seed } : null), [board]);
   const fitted = board && fit.boardId === idOf(board) ? fit.result : null;
@@ -167,7 +187,7 @@ export default function App() {
     // A published sentence stays only while the facts it was written from are still the facts on screen.
     const same = (key) => JSON.stringify(facts[key]) === JSON.stringify(board.facts[key]);
     const changedKeys = {
-      headline: !same('overall') || !same('triggered_rules') || !same('staffing') || !same('incomplete_checks'),
+      headline: JSON.stringify(facts.staffing.decision) !== JSON.stringify(board.facts.staffing.decision),
       staffing_title: !same('staffing'),
       topics_title: !same('topics') || facts.volume.last_7_days_status !== board.facts.volume.last_7_days_status,
       volume_title: !same('volume'),
@@ -190,22 +210,6 @@ export default function App() {
     return { maxDiff, match: maxDiff <= 0.01 };
   }, [board, fitted, fit.status]);
 
-  const viewSelect = (
-    <label>View
-      <select aria-label="View" value={view} onChange={(e) => setView(e.target.value)}>
-        <option value="live">Live data</option>
-        {scenarios.map((s) => <option key={s.id} value={s.id}>Invented · {s.label}</option>)}
-      </select>
-    </label>
-  );
-  const themeSelect = (
-    <label>Theme
-      <select aria-label="Theme" value={theme} onChange={(e) => setTheme(e.target.value)}>
-        <option value="light">Light</option><option value="dark">Dark</option><option value="auto">Auto (system)</option>
-      </select>
-    </label>
-  );
-
   if (error) {
     return (
       <div className="wrap"><div className="loading" role="alert">
@@ -220,8 +224,6 @@ export default function App() {
   // "Today" is the reader's real date on the live board, and the scenario's own date on invented data.
   const today = isLive ? nyToday() : board.runDate;
   const stale = isLive && today > board.runDate;
-  const lagDays = Math.max(0, Math.min(diffDays(board.runDate, board.asOf), board.forecast.length));
-  const lastForecastDay = addDays(board.planningDay, board.staffing.outlook.length - 1);
   const defaults = defaultsOf(board);
   const busy = fit.status === 'running' && !!fitted;
 
@@ -239,53 +241,53 @@ export default function App() {
     if (fitCfg.seed !== defaultCfg.seed || fitCfg.priors !== 'default') setFitCfg({ seed: defaultCfg.seed, priors: 'default', nonce: (fitCfg.nonce || 0) + 1 });
   };
 
-  const title = (key) => (showStatements ? live.statements[key] : NEUTRAL[key]);
   // who wrote what: the rules arm is always rule-based; a changed setting makes the affected sentences rule-based too
-  const prov = stmt === 'rules' ? 'template' : live.changedKeys.headline ? 'custom' : board.narrative.source;
-  const byline = (key) => (showStatements
-    ? <Byline narrative={board.narrative} provenance={stmt === 'rules' ? 'template' : live.changedKeys[key] ? 'custom' : board.narrative.source} />
-    : null);
+  const provenanceOf = (key) => (stmt === 'rules' ? 'template' : live.changedKeys[key] ? 'custom' : board.narrative.source);
   const hs = isLive ? huddleStatus(board.generatedAt, board.runDate) : null;
-  const publishedLabel = board.narrative.source === 'llm' ? 'Machine-written' : 'Rule-based (published)';
-  const goAudit = () => { const el = document.getElementById('audit'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const contrast = dayContrast({ series: board.series, pastDays: board.pastDays });
+  const hrefFor = (p) => `#${hashFor({ page: p, view, stmt })}`;
+  const go = (p, id = null) => {
+    if (p === page) { if (id) jumpTo(id); return; }
+    pendingJump.current = id;
+    setPage(p);
+  };
+  const openCase = (id) => { setView(id); go('board'); };
+
+  const tools = (
+    <div className="tools" role="group" aria-label="Demo tools">
+      <label>View
+        <select aria-label="View" value={view} onChange={(e) => setView(e.target.value)}>
+          <option value="live">Live data</option>
+          {scenarios.map((s) => <option key={s.id} value={s.id}>Invented · {s.label}</option>)}
+        </select>
+      </label>
+      <label>Statements
+        <select aria-label="Statements" value={stmt} onChange={(e) => setStmt(e.target.value)}>
+          <option value="written">{board.narrative.source === 'llm' ? 'Machine-written' : 'Rule-based (published)'}</option>
+          <option value="rules">Rule-based, same facts</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
+      <label>Theme
+        <select aria-label="Theme" value={theme} onChange={(e) => setTheme(e.target.value)}>
+          <option value="light">Light</option><option value="dark">Dark</option><option value="auto">Auto (system)</option>
+        </select>
+      </label>
+    </div>
+  );
 
   return (
-    <div className="wrap">
+    <div className={`wrap on-${page}`}>
       <header>
         <div className="masthead">
           <p className="ear">Data to<b>{withYear(board.asOf)}</b></p>
           <h1>311 Staffing Board</h1>
           <p className="ear right">Planning<b>{withYear(board.planningDay)}</b></p>
         </div>
-        <div className="edition">
-          <span>
-            {isLive ? 'Daily edition · NYC 311 agent-handled calls' : 'Test edition · invented contact centre'} · refreshed{' '}
-            {new Date(board.generatedAt).toLocaleString('en-GB', { timeZone: 'America/New_York', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} New York time
-          </span>
-          <div className="tools" role="group" aria-label="Demo tools">
-            <span>Demo tools</span>
-            {viewSelect}
-            <label>Statements
-              <select aria-label="Statements" value={stmt} onChange={(e) => setStmt(e.target.value)}>
-                <option value="written">{publishedLabel}</option>
-                <option value="rules">Rule-based, same facts</option>
-                <option value="off">Off</option>
-              </select>
-            </label>
-            {themeSelect}
-          </div>
-        </div>
+        <nav className="pages" aria-label="Pages">
+          {PAGES.map(([id, label]) => <a key={id} href={hrefFor(id)} aria-current={page === id ? 'page' : undefined}>{label}</a>)}
+        </nav>
       </header>
-
-      {!aboutHidden && (
-        <div className="about-strip">
-          <span>
-            <b>Staffing demo.</b> At the daily huddle, the planner decides whether to change peak-hour cover. {isLive ? 'Call counts come from NYC 311. The roster and rules are illustrative.' : 'This edition uses invented calls and staffing figures.'}
-          </span>
-          <button className="btn link" type="button" onClick={() => jumpTo('idea-h')}>Read the idea in brief ↓</button>
-          <button className="btn link hide" type="button" onClick={() => { setAboutHidden(true); storeAboutHidden(); }} aria-label="Hide this introduction">Hide</button>
-        </div>
-      )}
 
       {!isLive && (
         <div className="notice" role="note">
@@ -293,81 +295,45 @@ export default function App() {
           <button className="btn" type="button" onClick={() => setView('live')}>Back to live data</button>
         </div>
       )}
-      {stale && (
+      {stale && page !== 'why' && (
         <div className="notice" role="alert">
           <span><b>Past edition.</b> These figures belong to the {fmtDay(board.runDate)} huddle. A newer edition is needed for today’s planning decision.</span>
         </div>
       )}
-      {hs && hs.late && !stale && (
+      {hs && hs.late && !stale && page !== 'why' && (
         <div className="notice" role="note">
-          <span><b>Published after its huddle.</b> This edition went out at {hs.time} New York time; the huddle it is for starts at {hs.huddle}. The scheduled refresh ran late, so treat the roster response deadline as at risk.</span>
+          <span><b>Published after its huddle.</b> This edition went out at {hs.time} New York time and the huddle starts at {hs.huddle}, so check that the 16:00 deadline can still be met.</span>
         </div>
       )}
-      {changes.length > 0 && (
+      {changes.length > 0 && page !== 'why' && (
         <div className="notice" role="status">
           <span><b>Your settings, not the published board:</b> {changes.join('; ')}. {live.changed ? 'Sentences that depend on them are now rule-based.' : 'The published sentences still match these numbers.'}</span>
           <button className="btn" type="button" onClick={resetAll}>Reset</button>
         </div>
       )}
-
-      {fit.status === 'error' && fit.boardId === idOf(board) && (
+      {fit.status === 'error' && fit.boardId === idOf(board) && page === 'method' && (
         <div className="notice" role="status"><span><b>Published figures shown.</b> The browser could not refit the model. Roster edits are unavailable.</span>
           <button type="button" className="btn link" onClick={() => jumpTo('model-h')}>View model details</button>
         </div>
       )}
-      <main className="fade" key={idOf(board)}>
-        <StatusBand board={board} live={live} statement={live.statements.headline} provenance={prov} showStatements={showStatements} onHow={goAudit} stale={stale}
-          serviceLevel={SERVICE_LEVELS.find((s) => s.key === (fitted ? params.sl : defaults.sl))} />
 
-        <div className="columns">
-          <section className="story" aria-labelledby="staff-h">
-            {showStatements && <p className="kicker">Staffing · next {board.staffing.outlook.length} days</p>}
-            <h2 className="headline" id="staff-h">{title('staffing_title')}</h2>
-            {byline('staffing_title')}
-            <p className="chart-sub">At the busiest hour, the range shows how many agents may be spare or short on an ordinary day. The shortfall risk also allows for exceptional demand.</p>
-            <StaffingPanel
-              outlook={live.outlook} planningDay={board.planningDay} lockedFrom={board.staffing.lockedFrom}
-              ready={!!fitted} busy={busy} threshold={board.staffing.rules.shortfallProb}
-            />
-          </section>
-
-          <section className="story" aria-labelledby="vol-h">
-            {showStatements && <p className="kicker">Daily calls · six weeks and the forecast</p>}
-            <h2 className="headline" id="vol-h">{title('volume_title')}</h2>
-            {byline('volume_title')}
-            <p className="chart-sub">
-              Each bar is the range expected for that day from the data up to the day before. Bars after the line are forecasts to {fmtDay(lastForecastDay)}, made from data to {fmtDay(board.asOf)}
-              {lagDays > 0 ? `; the bracket marks the ${lagDays === 1 ? 'day' : `${lagDays} days`} pending when this edition was prepared.` : '.'}
-            </p>
-            <div className={busy ? 'busy' : undefined}>
-              <VolumeChart pastDays={board.pastDays} forecast={live.forecast} asOf={board.asOf} planningDay={board.planningDay} outlookDays={board.staffing.outlook.length} today={board.runDate} />
-            </div>
-          </section>
-        </div>
-        <Assumptions params={params} setParams={setParams} defaults={defaults} ready={!!fitted} fitFailed={fit.status === 'error'} outlook={live.outlook} />
-
-        <section className="story" aria-labelledby="topics-h">
-          {showStatements && <p className="kicker">7-day totals · all calls and {board.topics.length} topics</p>}
-          <h2 className="headline" id="topics-h">{title('topics_title')}</h2>
-          {byline('topics_title')}
-          <p className="chart-sub">
-            Calls in each of the last {board.weeks.blocks.length} seven-day periods, each judged against the range expected a week before. Every panel has its own scale, which does not start at zero. Select a panel to open its chart and numbers right below it.
-          </p>
-          <TopicsGrid weeks={board.weeks} topics={board.topics} />
-        </section>
-
-        <ContrastPanel board={board} />
-
-        <div className="reference">
-          <IdeaInBrief live={isLive} />
-          {board.history ? <HistoryCard history={board.history} /> : <p className="kicker ref-kicker">Reference · how this board works</p>}
-          <div className="ref-cols">
-            <RoutineCard routine={board.routine} hs={hs} />
-            <AuditCard narrative={board.narrative} facts={board.facts} base={BASE} id="audit" />
-            <ModelCard board={board} fit={{ ...fit, result: fitted }} fitCfg={fitCfg} setFitCfg={setFitCfg} verification={verification} defaultCfg={defaultCfg} />
-          </div>
-          <Notes board={board} base={BASE} scenarios={scenarios} setView={setView} stmt={stmt} setStmt={setStmt} />
-        </div>
+      <main className="fade" key={`${page}|${idOf(board)}`} ref={mainRef} tabIndex={-1}>
+        {page === 'board' && (
+          <Board
+            board={board} live={live} routine={ROUTINE} statement={showStatements ? live.statements.headline : null} provenance={provenanceOf('headline')}
+            stale={stale} explain={explain} setExplain={setExplain} go={go} hrefFor={hrefFor} contrast={contrast}
+          />
+        )}
+        {page === 'why' && (
+          <Why board={board} live={live} routine={ROUTINE} provenance={provenanceOf('headline')} contrast={contrast} go={go} cases={scenarios} openCase={openCase} hrefFor={hrefFor} />
+        )}
+        {page === 'method' && (
+          <Method
+            board={board} live={live} routine={ROUTINE} showStatements={showStatements} setStmt={setStmt} provenanceOf={provenanceOf} hs={hs} base={BASE} tools={tools}
+            params={params} setParams={setParams} defaults={defaults} fit={fit} fitted={fitted} fitCfg={fitCfg} setFitCfg={setFitCfg} defaultCfg={defaultCfg}
+            verification={verification} busy={busy} scenarios={scenarios} openCase={openCase}
+          />
+        )}
       </main>
     </div>
   );

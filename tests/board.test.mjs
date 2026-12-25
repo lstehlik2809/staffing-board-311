@@ -9,8 +9,9 @@ import { addDays, dateRange } from '../src/model/calendar.js';
 import { DEFAULTS, PROBS, TOPIC_PROBS, Q } from '../src/model/config.js';
 import { normCdf } from '../src/model/predict.js';
 import { rosterFor, capacityCalls } from '../src/model/staffing.js';
-import { staffingOutlook, huddleStatus, whatFired, HUDDLE_TIME } from '../src/model/board.js';
+import { staffingOutlook, huddleStatus, whatFired, evaluateSignals, responseFor, ROUTINE, HUDDLE_TIME } from '../src/model/board.js';
 import { templateStatements } from '../src/model/statements.js';
+import { agenda, verdictFor } from '../src/model/agenda.js';
 import { fmtProb } from '../src/model/format.js';
 import { ruleHistory, episodesOf } from '../src/model/history.js';
 import { dayContrast, weekContrast, contrastSentence } from '../src/model/contrast.js';
@@ -198,19 +199,45 @@ test('contrast on the published board: counts are consistent with its own flags'
 });
 
 // ---- statements for fired rules ------------------------------------------------------
-test('statement checks: a fired rule must be described by what it found, not only by its name', () => {
-  if (!fs.existsSync(boardFile)) return;
-  const facts = assessedFacts();   // the full checks, even on a day the board is incomplete
-  facts.overall = 'rules_triggered';
-  facts.triggered_rules = [{
-    rule: 'A day outside the expected range', what_fired: 'Tue 10 Mar had 14,858 calls, above the expected range', key_figure: '14,858',
-    defined_response: 'Look for a known cause.', responder: 'Duty workforce planner',
-  }];
-  const tpl = templateStatements(facts);
-  assert.match(tpl.headline, /^Action needed: Tue 10 Mar had 14,858 calls, above the expected range \(Duty workforce planner\)\./);
-  assert.ok(!validateStatements(tpl, facts).some((p) => p.startsWith('headline:')), JSON.stringify(validateStatements(tpl, facts)));
-  const nameOnly = { ...tpl, headline: 'Action needed: A day outside the expected range (Duty workforce planner).' };
-  assert.ok(validateStatements(nameOnly, facts).some((p) => p.includes('14,858')));
+test('the response fits what fired: too few and too many agents get opposite instructions', () => {
+  const rule = ROUTINE.rules.find((r) => r.id === 'staffing');
+  assert.match(responseFor(rule, { kind: 'shortfall' }), /overtime/);
+  assert.doesNotMatch(responseFor(rule, { kind: 'shortfall' }), /time off/);
+  assert.match(responseFor(rule, { kind: 'surplus' }), /time off/);
+  assert.doesNotMatch(responseFor(rule, { kind: 'surplus' }), /overtime/);
+});
+
+const agendaInput = (rows, over = {}) => {
+  const day = { date: '2026-11-30', calls: 12549, status: 'within', lo: 10466, hi: 13572, ...over.day };
+  const week = { end: '2026-11-30', total: 57368, status: 'within', lo: 50000, hi: 64000 };
+  const topics = [{ name: 'Council tax', status: 'within', latest: { total: 500, lo: 391, hi: 614 } }];
+  const outlook = rows.map(([date, status, shortfallProb, extra]) => ({ date, status, shortfallProb, surplusProb: 0.1, rostered: 140, addAgents: status === 'shortfall' ? 1 : 0, lowRoster: 119, ...extra }));
+  return { day, week, topics, outlook, signals: evaluateSignals({ day, week, outlook, topics }), rules: DEFAULTS.rules, routine: ROUTINE, planningDay: outlook[0].date, runDate: addDays(outlook[0].date, -1) };
+};
+
+test('agenda: a later day over the threshold leaves the board quiet and is listed to watch (3 Dec 2026 edition)', () => {
+  const a = agenda(agendaInput([['2026-12-04', 'holds', 0.13], ['2026-12-09', 'shortfall', 0.253]]));
+  assert.equal(a.quiet, true);
+  assert.deepEqual(a.items, []);
+  assert.equal(a.watch, 'Wed 9 Dec: 25% chance of falling short. Decide by 16:00 Tue 8 Dec.');
+  assert.deepEqual(verdictFor({ status: 'holds', shortfallProb: 0.13, rostered: 133 }, '2026-12-04'), { tone: 'ok', text: 'Keep 133 agents on Fri 4 Dec' });
+});
+
+test('agenda: one owner, one deadline and one response for each thing that fired', () => {
+  const a = agenda(agendaInput([['2026-12-26', 'surplus', 0.02]], { day: { calls: 9005, status: 'below' } }));
+  assert.equal(a.quiet, false);
+  assert.deepEqual(a.items.map((i) => i.id), ['staffing', 'day']);
+  assert.equal(a.items[0].when, 'by 16:00 Fri 25 Dec');
+  assert.doesNotMatch(a.items[0].response, /overtime/);
+  assert.match(a.items[1].evidence, /9,005 calls, below the expected 10,466–13,572/);
+  assert.equal(verdictFor({ status: 'surplus', shortfallProb: 0.02 }, '2026-12-26').text, 'Offer time off on Sat 26 Dec');
+});
+
+test('agenda: missing data is never reported as a quiet day', () => {
+  const a = agenda(agendaInput([['2026-12-04', 'no_roster', null], ['2026-12-05', 'holds', 0.1]], { day: { calls: null, status: 'incomplete' } }));
+  assert.equal(a.quiet, false);
+  assert.equal(a.unchecked, 'Not enough data to check the roster on 1 of 2 days and calls on Mon 30 Nov.');
+  assert.equal(verdictFor({ status: 'no_roster', shortfallProb: null }, '2026-12-04').tone, 'watch');
 });
 
 test('statement checks: a flagged topic must come with its calls and its expected range', () => {
@@ -242,5 +269,8 @@ test('whatFired gives a key figure for each kind of rule', () => {
   assert.equal(whatFired('topics', ctx).key, 'Council tax');
   const s = whatFired('staffing', ctx);
   assert.equal(s.key, '80%');
-  assert.ok(s.text.includes('too large'), s.text);
+  assert.ok(s.text.includes('too small'), s.text);
+  const large = whatFired('staffing', { ...ctx, outlook: [{ date: '2026-12-02', status: 'surplus', shortfallProb: 0.01, surplusProb: 0.77, lowRoster: 49 }] });
+  assert.equal(large.key, '77%');
+  assert.ok(large.text.includes('too large') && large.text.includes('49 or fewer agents'), large.text);
 });

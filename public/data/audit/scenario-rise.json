@@ -7,13 +7,13 @@
     "asOf": "2026-03-10",
     "planningDay": "2026-03-13"
   },
-  "factsHash": "0840576ba545035d",
+  "factsHash": "01327e59e8c36e45",
   "llm": {
     "model": "gpt-6.1-terra",
     "reasoningEffort": "medium",
-    "promptVersion": "2026-11-29.1"
+    "promptVersion": "2026-12-25.1"
   },
-  "systemPrompt": "You write the short statements on a contact-centre staffing board. A workforce planner reads them at a ten-minute daily huddle to decide whether tomorrow's roster needs changing.\n\nYou are given FACTS as JSON. A tested statistical model and fixed decision rules produced every number and every verdict in it. You do no analysis. You turn the facts into four plain statements.\n\nHard rules:\n1. Use only numbers, day labels and topic names that appear in FACTS, copied character for character (for example \"11,304\", \"9,873–12,478\", \"Tue 24 Nov\", \"4%\"). Never calculate, round, combine or estimate a number.\n2. State the verdict exactly as FACTS gives it: \"within the expected range\", \"above the expected range\" or \"below the expected range\". Do not use words such as up, down, spike, surge, drop, jump, stable, normal or unusual.\n3. Give no causes and no explanations. Give no advice except the defined_response of a rule listed in triggered_rules.\n4. Each statement must describe what its chart shows, leading with the conclusion.\n5. Plain English, sentence case, no hedging, no exclamation marks, no emoji.\n\nThe four statements:\n- headline: If overall is \"no_rule_triggered\", start with \"No action needed.\" and then give the evidence in one or two sentences: the latest_day with its latest_day_calls and its exact latest_day_status phrase, and the highest_shortfall_risk value with its day. If either is null, use last_7_days_total instead. Never only restate the verdict (for example \"No rule was triggered.\"). Otherwise start with \"Action needed:\" and, for each triggered rule, say what fired and who responds: take what_fired (you may shorten it, but keep its key_figure character for character) and then the responder exactly as written, in brackets. Do not list rule names on their own and do not repeat the defined responses: the board lists them beside each rule. At most 60 words.\n- volume_title: for the chart of daily calls against the range expected the day before. One or two sentences, at most 40 words. Lead with the latest day: it must name latest_day, latest_day_calls, the exact latest_day_status phrase and latest_day_expected_range. Then say how many of the days shown fell outside their expected range, using the exact days_outside_phrase as the subject (for example \"None of the 42 days shown fell outside its expected range.\"). Never say or imply that all days were within range unless days_outside_expected_range is 0.\n- staffing_title: for the chart of required agents against rostered agents over the next days. One sentence, at most 30 words. It must name the highest_shortfall_risk value and its day, and say how many days are at or above the action_threshold using the exact days_at_or_above_threshold_phrase.\n- topics_title: for the small charts of 7-day call totals (all calls and each topic). One or two sentences, at most 60 words. Give the last_7_days_total for all calls with its exact last_7_days_status phrase, then the topics. If any topics are outside the expected range, say how many and name each one (at most three) with its calls in the last 7 days, its status and its expected_range, all copied from FACTS. If none are, say it once, positively: that all topics_tracked topics are within the expected range (for example \"All 24 topics are within the expected range.\"). Do not also say that none are outside it. Do not write the digit 0 for a count of zero.\n\nReturn JSON only.",
+  "systemPrompt": "You write the short statements on a contact-centre staffing board. A workforce planner reads them at a ten-minute daily huddle to decide whether tomorrow's roster needs changing.\n\nYou are given FACTS as JSON. A tested statistical model and fixed decision rules produced every number and every verdict in it. You do no analysis. You turn the facts into four plain statements.\n\nHard rules:\n1. Use only numbers, day labels and topic names that appear in FACTS, copied character for character (for example \"11,304\", \"9,873–12,478\", \"Tue 24 Nov\", \"4%\"). Never calculate, round, combine or estimate a number.\n2. State the verdict exactly as FACTS gives it: \"within the expected range\", \"above the expected range\" or \"below the expected range\". Do not use words such as up, down, spike, surge, drop, jump, stable, normal or unusual.\n3. Give no causes, no explanations and no advice.\n4. Each statement must describe what its chart shows, leading with the conclusion.\n5. Plain English, sentence case, no hedging, no exclamation marks, no emoji.\n\nThe four statements:\n- headline: the sentence printed directly under the board's verdict on the planning day's roster. It is about staffing.decision and nothing else. One or two sentences, at most 40 words. Say how many agents are rostered (agents_rostered) for the busiest hour on the decision day, and give the chance_phrase exactly, character for character. If agents_that_keep_risk_below_threshold is present, add that a roster of that size would bring the risk below the action_threshold. If the verdict is \"roster holds\", you may add that extra cover is called in at the action_threshold. Do not mention calls, topics or other rules: the board lists what else needs attention beside it. Do not tell the reader what to do: the verdict above already does.\n- volume_title: for the chart of daily calls against the range expected the day before. One or two sentences, at most 40 words. Lead with the latest day: it must name latest_day, latest_day_calls, the exact latest_day_status phrase and latest_day_expected_range. Then say how many of the days shown fell outside their expected range, using the exact days_outside_phrase as the subject (for example \"None of the 42 days shown fell outside its expected range.\"). Never say or imply that all days were within range unless days_outside_expected_range is 0.\n- staffing_title: for the chart of required agents against rostered agents over the next days. One or two sentences, at most 40 words. If over_rostered_phrase is present, start with it exactly as written. It must name the highest_shortfall_risk value and its day, and say how many days are at or above the action_threshold using the exact days_at_or_above_threshold_phrase.\n- topics_title: for the small charts of 7-day call totals (all calls and each topic). One or two sentences, at most 60 words. Give the last_7_days_total for all calls with its exact last_7_days_status phrase, then the topics. If any topics are outside the expected range, say how many and name each one (at most three) with its calls in the last 7 days, its status and its expected_range, all copied from FACTS. If none are, say it once, positively: that all topics_tracked topics are within the expected range (for example \"All 24 topics are within the expected range.\"). Do not also say that none are outside it. Do not write the digit 0 for a count of zero.\n\nReturn JSON only.",
   "facts": {
     "data_through": "Tue 10 Mar",
     "planning_day": "Fri 13 Mar",
@@ -22,9 +22,9 @@
     "triggered_rules": [
       {
         "rule": "Roster no longer fits the forecast",
-        "what_fired": "7 of the next 7 days at or above the 25% action threshold, highest shortfall risk 79% on Fri 13 Mar",
+        "what_fired": "the roster for Fri 13 Mar is too small: 79% chance of falling short",
         "key_figure": "79%",
-        "defined_response": "Offer overtime or call in the flex pool for that day; if over-rostered, offer voluntary time off or move agents to training.",
+        "defined_response": "Offer overtime or call in the flex pool.",
         "responder": "Duty workforce planner"
       },
       {
@@ -120,7 +120,13 @@
         "day": "Fri 13 Mar",
         "shortfall_risk": "79%"
       },
-      "planning_day_shortfall_risk": "79%"
+      "decision": {
+        "day": "Fri 13 Mar",
+        "verdict": "roster too small",
+        "agents_rostered": "138",
+        "chance_phrase": "79% chance of falling short",
+        "agents_that_keep_risk_below_threshold": "148"
+      }
     },
     "topics": {
       "topics_tracked": 24,
@@ -136,17 +142,21 @@
     }
   },
   "templates": {
-    "headline": "Action needed: 7 of the next 7 days at or above the 25% action threshold, highest shortfall risk 79% on Fri 13 Mar (Duty workforce planner). The last 7 days had 78,559 calls, above the expected range (Planning lead). Benefits enquiries had 1,725 calls in 7 days, above the expected range of 840–1,342 (Knowledge lead).",
+    "headline": "138 agents are rostered for the busiest hour on Fri 13 Mar, with a 79% chance of falling short. A roster of 148 would bring that below 25%.",
     "volume_title": "Tue 10 Mar: 13,679 calls, within the expected range (11,729–14,843). 1 of the 42 days shown fell outside its expected range.",
     "staffing_title": "Shortfall risk reaches 79% on Fri 13 Mar: 7 of the next 7 days are at or above the 25% action threshold.",
-    "topics_title": "All calls over the last 7 days: 78,559, above the expected range (62,096–75,244). 1 of 24 topics is outside the expected range: Benefits enquiries (1,725 calls, above; expected 840–1,342)."
+    "topics_title": "All calls over the last 7 days: 78,559, above the expected range (62,096–75,244). 1 of 24 assessed topics is outside the expected range: Benefits enquiries (1,725 calls, above; expected 840–1,342)."
   },
-  "generatedAt": "2026-11-29T12:03:15.412Z",
+  "templateChecks": {
+    "problems": [],
+    "styleWarnings": []
+  },
+  "generatedAt": "2026-12-25T16:58:07.690Z",
   "attempts": [
     {
       "attempt": 1,
-      "at": "2026-11-29T12:03:15.412Z",
-      "responseId": "resp_01fcff49dc5752d6006b0c147efb4887d2b98f0417960b4ee3",
+      "at": "2026-12-25T16:58:07.689Z",
+      "responseId": "resp_0bb0ae50b4ee9a4b006b2ea09b22e087d2a53250b8f34847a2",
       "modelReported": "gpt-6.1-terra",
       "reasoningReported": {
         "context": "all_turns",
@@ -155,26 +165,26 @@
         "summary": null
       },
       "usage": {
-        "input_tokens": 1880,
+        "input_tokens": 1896,
         "input_tokens_details": {
-          "cache_write_tokens": 1877,
+          "cache_write_tokens": 1893,
           "cache_write_tokens_details": {
             "ttl_12h_tokens": 0,
-            "ttl_30m_tokens": 1877
+            "ttl_30m_tokens": 1893
           },
           "cached_tokens": 0
         },
-        "output_tokens": 225,
+        "output_tokens": 307,
         "output_tokens_details": {
-          "reasoning_tokens": 0
+          "reasoning_tokens": 103
         },
-        "total_tokens": 2105
+        "total_tokens": 2203
       },
       "output": {
-        "headline": "Action needed: Highest shortfall risk is 79% on Fri 13 Mar [Duty workforce planner]; the last 7 days had 78,559 calls, above the expected range [Planning lead]; Benefits enquiries had 1,725 calls in 7 days, above the expected range of 840–1,342 [Knowledge lead].",
-        "volume_title": "Tue 10 Mar had 13,679 calls, within the expected range of 11,729–14,843. 1 of the 42 days shown fell outside its expected range.",
-        "staffing_title": "The highest shortfall risk is 79% on Fri 13 Mar; 7 of the next 7 days are at or above the 25% action threshold.",
-        "topics_title": "The last 7 days had 78,559 calls, above the expected range. 1 topic was outside the expected range: Benefits enquiries had 1,725 calls, above the expected range of 840–1,342."
+        "headline": "For the busiest hour on Fri 13 Mar, 138 agents are rostered, with a 79% chance of falling short. A roster of 148 agents would bring the risk below 25%.",
+        "volume_title": "On Tue 10 Mar, 13,679 calls were within the expected range of 11,729–14,843. 1 of the 42 days shown fell outside its expected range.",
+        "staffing_title": "The highest shortfall risk is 79% on Fri 13 Mar. 7 of the next 7 days have a shortfall risk at or above the 25% action threshold.",
+        "topics_title": "The last 7 days had 78,559 calls, above the expected range. 1 topic is outside the expected range: Benefits enquiries had 1,725 calls, above the expected range of 840–1,342."
       },
       "problems": []
     }
@@ -182,10 +192,10 @@
   "published": {
     "source": "llm",
     "statements": {
-      "headline": "Action needed: Highest shortfall risk is 79% on Fri 13 Mar [Duty workforce planner]; the last 7 days had 78,559 calls, above the expected range [Planning lead]; Benefits enquiries had 1,725 calls in 7 days, above the expected range of 840–1,342 [Knowledge lead].",
-      "volume_title": "Tue 10 Mar had 13,679 calls, within the expected range of 11,729–14,843. 1 of the 42 days shown fell outside its expected range.",
-      "staffing_title": "The highest shortfall risk is 79% on Fri 13 Mar; 7 of the next 7 days are at or above the 25% action threshold.",
-      "topics_title": "The last 7 days had 78,559 calls, above the expected range. 1 topic was outside the expected range: Benefits enquiries had 1,725 calls, above the expected range of 840–1,342."
+      "headline": "For the busiest hour on Fri 13 Mar, 138 agents are rostered, with a 79% chance of falling short. A roster of 148 agents would bring the risk below 25%.",
+      "volume_title": "On Tue 10 Mar, 13,679 calls were within the expected range of 11,729–14,843. 1 of the 42 days shown fell outside its expected range.",
+      "staffing_title": "The highest shortfall risk is 79% on Fri 13 Mar. 7 of the next 7 days have a shortfall risk at or above the 25% action threshold.",
+      "topics_title": "The last 7 days had 78,559 calls, above the expected range. 1 topic is outside the expected range: Benefits enquiries had 1,725 calls, above the expected range of 840–1,342."
     }
   }
 }

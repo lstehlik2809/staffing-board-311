@@ -19,11 +19,11 @@ export function useWidth() {
  * Scroll to a section and move focus to it. Buttons, not #anchors: the page keeps
  * its view state in the URL hash, so an anchor link would reset the view.
  */
-export function jumpTo(id) {
+export function jumpTo(id, { instant = false } = {}) {
   const el = document.getElementById(id);
   if (!el) return;
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  el.scrollIntoView({ behavior: reduce || instant ? 'auto' : 'smooth', block: 'start' });
   if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
   el.focus({ preventScroll: true });
 }

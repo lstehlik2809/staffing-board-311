@@ -4,10 +4,11 @@
 // comes from a fit that had no data from the day it judges), so the base rate is honest.
 //
 // The replay mimics the board as published on each past run day R: data to O = R - lag,
-// planning day R + 1, outlook R + 1 .. R + 7. It uses today's staffing assumptions and
+// planning day R + 1. The staffing rule is judged on the planning day only, as on the board.
+// It uses today's staffing assumptions and
 // today's intraday profile for every past day, which is stated on the page.
 
-import { Q, DEFAULTS } from './config.js';
+import { Q } from './config.js';
 import { addDays, diffDays, dateRange } from './calendar.js';
 import { profileType, statusVs, converged } from './board.js';
 import { rosterFor, capacityCalls } from './staffing.js';
@@ -91,25 +92,19 @@ export function ruleHistory({ series, asOf, lag, days, getTotal, topics, peakSha
     // staffing: a roster fixed 14 days ahead against the forecast made with data to O
     const eO = LT[O];
     if (converged(eO) && eO.mx) {
-      let rated = 0, hit = false;
-      for (let i = 0; i < DEFAULTS.outlookDays; i++) {
-        const D = addDays(R, 1 + i);
-        const h = diffDays(D, O);
-        const lockEntry = LT[addDays(D, -st.lockDays)];
-        if (h < 1 || h > eO.mx.length || !converged(lockEntry)) continue;
-        rated++;
+      const D = addDays(R, 1);
+      const h = diffDays(D, O);
+      const lockEntry = LT[addDays(D, -st.lockDays)];
+      if (h >= 1 && h <= eO.mx.length && converged(lockEntry)) {
         const share = peakShare[profileType(D)];
         const rostered = Math.max(1, rosterFor(lockEntry.h[st.lockDays - 1][Q.q90], share, st));
-        const cap = capacityCalls(rostered, share, st);
-        // shortfall risk >= threshold exactly when log(capacity + 0.5) <= the stored quantile
-        if (Math.log(cap + 0.5) <= eO.mx[h - 1]) hit = true;
         const low = Math.floor(rules.surplusShare * rostered);
-        if (low >= 1 && Math.log(capacityCalls(low, share, st) + 0.5) >= eO.mx[h - 1]) hit = true;
-      }
-      if (rated === DEFAULTS.outlookDays) {
+        // shortfall risk >= threshold exactly when log(capacity + 0.5) <= the stored quantile
+        const short = Math.log(capacityCalls(rostered, share, st) + 0.5) <= eO.mx[h - 1];
+        const large = low >= 1 && Math.log(capacityCalls(low, share, st) + 0.5) >= eO.mx[h - 1];
         out.staffing.tested++;
-        fired.staffing = hit;
-        if (hit) out.staffing.fired++, out.staffing.dates.push(O);
+        fired.staffing = short || large;
+        if (fired.staffing) out.staffing.fired++, out.staffing.dates.push(O);
       }
     }
 
