@@ -50,7 +50,8 @@ walk past the other two. They are now separate pages of the same edition, with t
 5. **The evidence:** closed on a quiet day, open when something fired, and limited to the charts
    of the rules that fired plus the roster. Exact numbers and tables are on Method.
 
-"Explain this board" adds three short notes beside the parts they explain. It is off by default,
+"Explain this board", at the top right beside the page links, adds three short notes beside the
+parts they explain. It is off by default,
 so the teaching never sits in the planner's way.
 
 **Why it looks like this** is five steps on the edition's own data: an ordinary tile, the same days
@@ -105,15 +106,15 @@ agents spare or short on one shared scale centred on zero.
 ## Design direction
 
 - **Metaphor: a daily bulletin** (medium intensity). One sheet of paper with a masthead, the two dates that scope everything in its corners, a verdict in the largest type on the page, headlines that state the point, bylines that say who wrote each sentence, and column rules instead of boxes. It fits the argument the board is built on: an authored statement first, the chart as its evidence. Plain labels stay everywhere; nothing in a chart is decorated.
-- **Palette:** [Color Hunt f0e5cf·f7f6f2·c8c6c6·4b6587](https://colorhunt.co/palette/f0e5cff7f6f2c8c6c64b6587). Paper `#F7F6F2` (the sheet), cream `#F0E5CF` (explanatory notes, weekend shading, hovers), ink blue `#4B6587` (data). Text and data tints are steps of the ink blue (`#151C26` text, `#222E3E` recorded calls, `#7387A1` middle half, `#B3BFCD` expected range). Status colours are separate and reserved: alert `#B3372F`, ok `#2F6B3A`, watch `#7A5200`.
+- **Palette:** the People Analytics blog's chart colours, so the board and the post that shows it match. White sheet, pale `#EBF3F6` (notes, weekend shading, hovers), ink `#182F3B` (text, recorded calls), petrol `#155D73` (limits, controls) and its tints `#C8E1EB` (expected range), `#81B3C5` (middle half), `#94B9C9` (a range without end caps). Status colours are reserved: alert rust `#AD491C`, ok green `#006D59`, watch purple `#69479B`. Red `#B3372F` and amber `#A8740F` appear only where an ordinary dashboard is shown for comparison.
 - **Type:** [Newsreader](https://fonts.google.com/specimen/Newsreader) for written statements (masthead, verdict, headlines), [Public Sans](https://fonts.google.com/specimen/Public+Sans) for everything computed (labels, numbers, axes, tables). The split carries meaning: serif is a sentence someone wrote, sans is data.
 - **Motion (minimal):** hover and focus feedback; bars slide when an assumption changes; a short fade when the view changes; charts dim while the model re-samples. No count-ups, nothing loops, all of it off under reduced-motion.
 
 ## Visual roles
 
-- Surfaces: sheet, cream band, raised (tooltips, inputs). Ink: primary, secondary, muted. Rules: strong (section), hairline (column, grid).
+- Surfaces: sheet, pale band, raised (tooltips, inputs). Ink: primary, secondary, muted. Rules: strong (section), hairline (column, grid).
 - Data: recorded calls (dark dot), expected range (light bar with capped ends), middle half (darker bar), zero line (the roster exactly covers the need), meter fill and track for the chance of a shortfall.
-- Status: alert (outside range / act), watch (over-rostered, incomplete, stale, reader's own settings), ok; a pale green zone marks where a roster fits. Always with a word and a shape; never used for data identity.
+- Status: alert (outside range / act), watch (over-rostered, incomplete, stale), ok; a pale green zone marks where a roster fits. Always with a word and a shape; never used for data identity.
 - Type: six sizes in rem (label, small, body, standfirst, headline, verdict), so the reader's text-size setting applies; chart margins scale with it. Tabular figures in tables and axes.
 - Shape: one 3px radius for controls and notices; sections have none.
 

@@ -1,9 +1,9 @@
 /* Visual system for the Staffing Board.
    Direction: a daily bulletin — one sheet of paper, a masthead, headlines that
    state the point, bylines that say who wrote them, column rules instead of boxes.
-   Palette: Color Hunt https://colorhunt.co/palette/f0e5cff7f6f2c8c6c64b6587
-   (cream #F0E5CF, paper #F7F6F2, grey #C8C6C6, ink blue #4B6587), with text and
-   data tints derived from the ink blue. Status colours are separate and reserved.
+   Palette: the People Analytics blog's chart colours (petrol #155D73, ink #182F3B,
+   slate tints, green #006D59 for good news only, rust #AD491C, purple #69479B).
+   Status colours are separate and reserved.
    Type: Newsreader for written statements, Public Sans for data and labels.
    Everything below is a role; light and dark are both selected, not flipped. */
 
@@ -11,35 +11,38 @@
   color-scheme: light;
 
   /* surfaces and ink */
-  --page: #f7f6f2;          /* the sheet */
-  --band: #f0e5cf;          /* cream: the lead story, weekend shading, hovers */
-  --raised: #fdfcfa;        /* tooltips, inputs */
-  --ink: #151c26;
-  --ink-2: #304156;
-  --muted: #55647a;
-  --rule: rgba(21, 28, 38, 0.16);
-  --rule-strong: #151c26;
-  --hairline: #e3e1dc;      /* gridlines */
-  --axis: #b4b6b8;
+  --page: #ffffff;          /* the sheet, white like the blog and its charts */
+  --band: #ebf3f6;          /* pale petrol: notes, weekend shading, hovers */
+  --raised: #ffffff;
+  --ink: #182f3b;
+  --ink-2: #354c5b;
+  --muted: #435969;
+  --rule: #d6e1e6;
+  --rule-strong: #182f3b;
+  --hairline: #dfe6ea;
+  --axis: #94b9c9;
 
-  /* data roles (tints and shades of the ink blue) */
-  --calls: #222e3e;         /* recorded calls */
-  --range: #b3bfcd;         /* expected range */
-  --range-mid: #7387a1;     /* middle half of the expected range */
-  --range-cap: #4b6587;     /* end caps: carry the limits at 3:1 or better */
-  --roster: #151c26;        /* rostered agents */
-  --track: #e4e3df;         /* unfilled part of a meter */
-  --fit: #e6eadf;           /* the zone in which a roster fits */
+  /* data roles (petrol and its tints) */
+  --calls: #182f3b;         /* recorded calls */
+  --range: #c8e1eb;         /* expected range */
+  --range-solid: #94b9c9;   /* a range drawn without end caps */
+  --range-mid: #81b3c5;     /* middle half of the expected range */
+  --range-cap: #155d73;     /* end caps: carry the limits at 3:1 or better */
+  --roster: #182f3b;
+  --track: #dfe6ea;
+  --fit: #e0efeb;           /* the zone in which a roster fits */
 
   /* status roles: always paired with a word and a shape, never used for data identity */
-  --alert: #b3372f;
-  --alert-bg: #f4dfd9;
-  --ok: #2f6b3a;
-  --ok-bg: #dde9d8;
-  --watch: #7a5200;
-  --watch-bg: #f3e2b3;
+  --alert: #ad491c;
+  --alert-bg: #f8e6dd;
+  --ok: #006d59;
+  --ok-bg: #dcefea;
+  --watch: #69479b;
+  --watch-bg: #eee8f6;
+  --tile-red: #b3372f;      /* the ordinary dashboard shown for comparison, nowhere else */
+  --tile-amber: #a8740f;
 
-  --focus: #4b6587;
+  --focus: #155d73;
 
   /* type: two families, six sizes (rem, so reader text-size settings apply) */
   --serif: 'Newsreader', 'Iowan Old Style', Georgia, serif;
@@ -63,58 +66,64 @@
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme='light'])) {
     color-scheme: dark;
-    --page: #14171c;
-    --band: #1e232b;
-    --raised: #232932;
-    --ink: #ece8dd;
-    --ink-2: #c5c9cf;
-    --muted: #98a2b0;
-    --rule: rgba(236, 232, 221, 0.18);
-    --rule-strong: #ece8dd;
-    --hairline: #262b33;
-    --axis: #4a515c;
-    --calls: #f1f3f5;
-    --range: #33445a;
-    --range-mid: #5d7899;
-    --range-cap: #8fa6c2;
-    --roster: #ece8dd;
-    --track: #262b33;
-  --fit: #1c2a20;
-    --alert: #e8847a;
-    --alert-bg: #3b1f1b;
-    --ok: #6dbe7a;
-    --ok-bg: #17301c;
-    --watch: #e6be5a;
-    --watch-bg: #3a2e10;
-    --focus: #8fa6c2;
+    --page: #0f1c23;
+    --band: #172c36;
+    --raised: #1b343f;
+    --ink: #e8f0f3;
+    --ink-2: #c3d3da;
+    --muted: #96adb8;
+    --rule: #2a4350;
+    --rule-strong: #e8f0f3;
+    --hairline: #1d323c;
+    --axis: #4a6b79;
+    --calls: #f2f7f9;
+    --range: #24505f;
+    --range-solid: #3f7488;
+    --range-mid: #5693a8;
+    --range-cap: #94b9c9;
+    --roster: #e8f0f3;
+    --track: #1d323c;
+    --fit: #15332f;
+    --alert: #ee9a6c;
+    --alert-bg: #3d2215;
+    --ok: #62c4aa;
+    --ok-bg: #12352e;
+    --watch: #bda4e3;
+    --watch-bg: #2c2340;
+    --focus: #94b9c9;
+    --tile-red: #ec857b;
+    --tile-amber: #e0b04a;
   }
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --page: #14171c;
-  --band: #1e232b;
-  --raised: #232932;
-  --ink: #ece8dd;
-  --ink-2: #c5c9cf;
-  --muted: #98a2b0;
-  --rule: rgba(236, 232, 221, 0.18);
-  --rule-strong: #ece8dd;
-  --hairline: #262b33;
-  --axis: #4a515c;
-  --calls: #f1f3f5;
-  --range: #33445a;
-  --range-mid: #5d7899;
-  --range-cap: #8fa6c2;
-  --roster: #ece8dd;
-  --track: #262b33;
-  --fit: #1c2a20;
-  --alert: #e8847a;
-  --alert-bg: #3b1f1b;
-  --ok: #6dbe7a;
-  --ok-bg: #17301c;
-  --watch: #e6be5a;
-  --watch-bg: #3a2e10;
-  --focus: #8fa6c2;
+  --page: #0f1c23;
+  --band: #172c36;
+  --raised: #1b343f;
+  --ink: #e8f0f3;
+  --ink-2: #c3d3da;
+  --muted: #96adb8;
+  --rule: #2a4350;
+  --rule-strong: #e8f0f3;
+  --hairline: #1d323c;
+  --axis: #4a6b79;
+  --calls: #f2f7f9;
+  --range: #24505f;
+  --range-solid: #3f7488;
+  --range-mid: #5693a8;
+  --range-cap: #94b9c9;
+  --roster: #e8f0f3;
+  --track: #1d323c;
+  --fit: #15332f;
+  --alert: #ee9a6c;
+  --alert-bg: #3d2215;
+  --ok: #62c4aa;
+  --ok-bg: #12352e;
+  --watch: #bda4e3;
+  --watch-bg: #2c2340;
+  --focus: #94b9c9;
+  --tile-red: #ec857b;
+  --tile-amber: #e0b04a;
 }
 
 * { box-sizing: border-box; }
@@ -172,13 +181,19 @@ select, .btn {
 .notice {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3);
   margin-top: var(--s3); padding: var(--s2) var(--s3); font-size: var(--fs-small);
-  background: var(--watch-bg); border-left: 3px solid var(--watch); border-radius: 0 var(--r) var(--r) 0;
+  background: var(--band); border-left: 3px solid var(--range-cap); border-radius: 0 var(--r) var(--r) 0;
 }
+.notice[role='alert'] { background: var(--watch-bg); border-left-color: var(--watch); }
 .notice b { font-weight: 700; }
 .notice .btn { margin-left: auto; min-height: 26px; padding: 2px 8px; }
 
 /* ---- three pages, one edition ---- */
-.pages { display: flex; flex-wrap: wrap; gap: 0 var(--s5); border-bottom: 1px solid var(--rule); }
+.pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s5); border-bottom: 1px solid var(--rule); }
+.pages nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+/* The one switch on the Board: easy to find, quieter than the verdict below it. */
+.explain { gap: 8px; margin: 6px 0; padding: 4px 12px; border: 1px solid var(--axis); border-radius: var(--r); font-size: var(--fs-small); font-weight: 600; color: var(--ink); }
+.explain:hover, .explain:has(input:checked) { background: var(--band); border-color: var(--ink-2); }
+.explain input { width: 16px; height: 16px; }
 .pages a { padding: 10px 0 8px; text-decoration: none; color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .pages a:hover { color: var(--ink); border-bottom-color: var(--axis); }
 .pages a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
@@ -323,7 +338,7 @@ table.data td.txt, table.data th.txt { text-align: left; white-space: normal; }
 .mini:hover { background: var(--band); }
 @media (max-width: 520px) { .multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .multiples .mini { min-width: 0; }
-/* The open panel and its detail share one cream surface, like a tab and its page:
+/* The open panel and its detail share one pale surface, like a tab and its page:
    the open panel loses its bottom rule and gets a strong top rule. */
 .mini[aria-expanded='true'] { background: var(--band); border-bottom-color: transparent; box-shadow: inset 0 3px 0 var(--ink); }
 .mini .m-top { display: flex; align-items: flex-start; gap: var(--s2); }
@@ -415,7 +430,7 @@ details pre { margin: var(--s2) 0 0; padding: 10px 12px; background: var(--band)
 .tile { border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s3) var(--s4); background: var(--raised); }
 .tile-num { font-size: 2.25rem; font-weight: 700; line-height: 1.1; margin-top: 2px; }
 .tile-arrow { font-size: var(--fs-body); font-weight: 600; margin-top: 2px; color: var(--ink-2); }
-.tile-arrow.red { color: var(--alert); }
+.tile-arrow.red, .status-word.tile-red { color: var(--tile-red); }
 .tile-vs { font-weight: 400; color: var(--muted); font-size: var(--fs-small); }
 .tile-note { margin-top: var(--s2); font-size: var(--fs-small); color: var(--ink-2); }
 .contrast-count { font-size: var(--fs-small); color: var(--ink); margin-top: var(--s2); max-width: 60em; }
@@ -426,13 +441,13 @@ details pre { margin: var(--s2) 0 0; padding: 10px 12px; background: var(--band)
 .bar-track { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .bar-track i { flex: none; }
 .bar-row i { display: block; height: 14px; border-radius: 2px; }
-.bar-row i.amber { background: var(--watch); opacity: 0.8; }
+.bar-row i.amber { background: var(--tile-amber); }
 .bar-row i.lim { background: var(--range-cap); }
 .bar-row b { font-variant-numeric: tabular-nums; }
 @media (max-width: 520px) { .bar-row { grid-template-columns: 110px minmax(0, 1fr); } }
 .sub-h { font-size: var(--fs-small); font-weight: 600; margin-top: var(--s5); }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
-.sw.amber { background: var(--watch); opacity: 0.8; }
+.sw.amber { background: var(--tile-amber); }
 .sw.lim { background: var(--range-cap); }
 .mini-static { border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 10px 12px 8px; min-width: 0; }
 .mini-static .m-name { font-size: var(--fs-small); font-weight: 500; color: var(--ink-2); }

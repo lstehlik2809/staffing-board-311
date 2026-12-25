@@ -111,7 +111,7 @@ export default function VolumeChart({ pastDays, forecast, asOf, planningDay, out
           <svg height={H} role="img" aria-label={`Daily agent-handled calls for ${nPast} days to ${fmtDay(asOf)}, each with the range expected the day before, followed by the forecast range to ${fmtDay(slots[slots.length - 1].date)}.`}>
             {/* weekend shading explains the weekly rhythm */}
             {slots.map((s, i) => (dow(s.date) === 6 ? (
-              <rect key={`we${i}`} x={M.left + i * slotW} y={M.top} width={Math.min(slotW * 2, innerW - i * slotW)} height={innerH} fill="var(--band)" fillOpacity="0.6" />
+              <rect key={`we${i}`} x={M.left + i * slotW} y={M.top} width={Math.min(slotW * 2, innerW - i * slotW)} height={innerH} fill="var(--band)" />
             ) : null))}
             {ticks.map((t) => (
               <g key={t}>

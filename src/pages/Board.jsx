@@ -9,7 +9,7 @@ const Note = ({ on, children }) => (on ? <p className="margin-note">{children}</
  * The planner's page: one decision, one sentence, what needs somebody today. Nothing here
  * explains the board unless the reader asks; the charts stay closed on a day that needs nothing.
  */
-export default function Board({ board, live, routine, statement, provenance, stale, explain, setExplain, go, hrefFor, contrast }) {
+export default function Board({ board, live, routine, statement, provenance, stale, explain, go, hrefFor, contrast }) {
   const row = live.outlook.find((r) => r.date === board.planningDay);
   const verdict = verdictFor(row, board.planningDay, { stale });
   const day = board.pastDays.at(-1), week = board.weeks.blocks.at(-1);
@@ -78,7 +78,6 @@ export default function Board({ board, live, routine, statement, provenance, sta
       </section>
 
       <footer className="board-foot">
-        <label className="check"><input type="checkbox" checked={explain} onChange={(e) => setExplain(e.target.checked)} /> Explain this board</label>
         <a href={hrefFor('why')}>Why it looks like this</a>
         <button className="btn link" type="button" onClick={() => go('method', 'staff-h')}>Exact numbers and your own roster</button>
         <p className="small">

@@ -284,9 +284,14 @@ export default function App() {
           <h1>311 Staffing Board</h1>
           <p className="ear right">Planning<b>{withYear(board.planningDay)}</b></p>
         </div>
-        <nav className="pages" aria-label="Pages">
-          {PAGES.map(([id, label]) => <a key={id} href={hrefFor(id)} aria-current={page === id ? 'page' : undefined}>{label}</a>)}
-        </nav>
+        <div className="pages">
+          <nav aria-label="Pages">
+            {PAGES.map(([id, label]) => <a key={id} href={hrefFor(id)} aria-current={page === id ? 'page' : undefined}>{label}</a>)}
+          </nav>
+          {page === 'board' && (
+            <label className="check explain"><input type="checkbox" checked={explain} onChange={(e) => setExplain(e.target.checked)} /> Explain this board</label>
+          )}
+        </div>
       </header>
 
       {!isLive && (
@@ -321,7 +326,7 @@ export default function App() {
         {page === 'board' && (
           <Board
             board={board} live={live} routine={ROUTINE} statement={showStatements ? live.statements.headline : null} provenance={provenanceOf('headline')}
-            stale={stale} explain={explain} setExplain={setExplain} go={go} hrefFor={hrefFor} contrast={contrast}
+            stale={stale} explain={explain} go={go} hrefFor={hrefFor} contrast={contrast}
           />
         )}
         {page === 'why' && (

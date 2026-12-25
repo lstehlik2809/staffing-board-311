@@ -33,7 +33,7 @@ function DayStrips({ rows }) {
               {!r.judged && <circle cx={cx(i)} cy={y1} r={1.6} fill="var(--axis)" />}
               {!r.judged && <circle cx={cx(i)} cy={y2} r={1.6} fill="var(--axis)" />}
               {r.judged && (r.tile
-                ? <rect x={cx(i) - flagWidth / 2} y={y1 - 6} width={flagWidth} height={12} fill="var(--alert)" />
+                ? <rect x={cx(i) - flagWidth / 2} y={y1 - 6} width={flagWidth} height={12} fill="var(--tile-red)" />
                 : <rect x={cx(i) - 1} y={y1 - 3} width={2} height={6} fill="var(--range)" />)}
               {r.judged && (r.limits
                 ? <path d={`M${cx(i)} ${y2 - 8}L${cx(i) + flagWidth / 2} ${y2}L${cx(i)} ${y2 + 8}L${cx(i) - flagWidth / 2} ${y2}Z`} fill="var(--alert)" />
@@ -135,7 +135,7 @@ export default function ContrastPanel({ board, id = 'contrast-h' }) {
                   <td>{fmtDay(r.date)}{r.holiday ? ` · ${r.holiday}` : ''}</td>
                   <td>{fmtInt(r.calls)}</td><td>{fmtInt(r.prev)}</td>
                   <td>{r.change >= 0 ? '+' : '−'}{pctAbs(r.change)}</td>
-                  <td className="txt">{r.tile ? <span className="status-word alert">Red</span> : 'Quiet'}</td>
+                  <td className="txt">{r.tile ? <span className="status-word tile-red">Red</span> : 'Quiet'}</td>
                   <td className="txt">{r.limits ? <span className="status-word alert">◆ Outside range</span> : 'Within range'}</td>
                 </tr>
               ))}

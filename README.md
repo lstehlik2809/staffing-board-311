@@ -168,9 +168,8 @@ The page is styled as a daily bulletin: a masthead with the two dates that scope
 a verdict in the largest type on the page, headlines with bylines, and
 column rules instead of boxes. Written statements are set in Newsreader and everything
 computed in Public Sans, so the typeface itself says which is which. The palette is
-[this Color Hunt set](https://colorhunt.co/palette/f0e5cff7f6f2c8c6c64b6587) with data tints
-derived from its ink blue; status colours are separate. Details and the reasoning are in
-`docs/design-contract.md`.
+the chart palette of the author's blog: petrol and its tints for data; status colours are
+separate. Details and the reasoning are in `docs/design-contract.md`.
 
 ## Run it locally
 

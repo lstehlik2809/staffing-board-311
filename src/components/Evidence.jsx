@@ -51,7 +51,7 @@ export function RosterFit({ outlook, planningDay, rules }) {
                   <text className={plan ? 'lbl' : 'lbl-2'} x={0} y={cy + 4}>{fmtDay(r.date)}</text>
                   {r.mark != null && (
                     <g opacity={plan || tone !== 'ok' ? 1 : 0.6}>
-                      <rect x={x(r.lo)} y={cy - 4} width={Math.max(2, x(r.hi) - x(r.lo))} height={8} rx="2" fill="var(--range)" />
+                      <rect x={x(r.lo)} y={cy - 4} width={Math.max(2, x(r.hi) - x(r.lo))} height={8} rx="2" fill="var(--range-solid)" />
                       <rect x={x(r.mark) - 2} y={cy - 9} width={4} height={18} rx="1" fill={fill} />
                     </g>
                   )}
@@ -103,7 +103,7 @@ export function RecentDays({ pastDays, days: n = 14, marked = null }) {
                 <text x={left - 7} y={y(t) + 4} textAnchor="end">{fmtAxis(t)}</text>
               </g>
             ))}
-            {marked && days.map((d, i) => (marked.has(d.date) ? <rect key={`t${d.date}`} x={x(i) - 3.5} y={1} width={7} height={7} fill="var(--alert)" /> : null))}
+            {marked && days.map((d, i) => (marked.has(d.date) ? <rect key={`t${d.date}`} x={x(i) - 3.5} y={1} width={7} height={7} fill="var(--tile-red)" /> : null))}
             {days.map((d, i) => (d.lo == null ? null : <RangeBar key={`r${d.date}`} x={x(i)} w={Math.min(13, slot * 0.6)} yLo={y(d.lo)} yHi={y(d.hi)} />))}
             {days.map((d, i) => (d.calls == null ? null : <Mark key={d.date} x={x(i)} y={y(d.calls)} status={d.status} r={3.8} />))}
             {days.map((d, i) => (d.calls != null && (i === last || outside(d)) ? (
@@ -113,7 +113,7 @@ export function RecentDays({ pastDays, days: n = 14, marked = null }) {
           </svg>
         )}
       </div>
-      <p className="evidence-key">Bar: where 99.7% of ordinary days should fall. Dot: calls recorded. Red diamond: outside the range.{marked ? ' Red squares along the top: days the tile turned red.' : ''}</p>
+      <p className="evidence-key">Bar: where 99.7% of ordinary days should fall. Dot: calls recorded. Diamond: outside the range.{marked ? ' Red squares along the top: days the tile turned red.' : ''}</p>
     </figure>
   );
 }
