@@ -73,7 +73,7 @@ export function validateStatements(st, facts) {
   const problems = [];
   const allowed = new Set(collectStrings(facts).flatMap(numberTokens));
   for (const key of Object.keys(LIMITS)) {
-    const text = st[key];
+    const text = st?.[key];
     if (typeof text !== 'string' || !text.trim()) { problems.push(`${key}: missing`); continue; }
     if (words(text) > LIMITS[key]) problems.push(`${key}: ${words(text)} words, limit is ${LIMITS[key]}`);
     for (const tok of numberTokens(text)) {
@@ -156,6 +156,28 @@ export function validateStatements(st, facts) {
   return problems;
 }
 
+/**
+ * A deterministic fallback must preserve the evidence even when its required
+ * exact phrases, day labels or topic names cannot fit a stylistic word budget.
+ * Only the exact canonical template may use this exception; all other checks
+ * remain blocking, and model-generated text still has the strict word limits.
+ */
+export function checkTemplateStatements(st, facts) {
+  const canonical = templateStatements(facts);
+  const violations = validateStatements(st, facts);
+  const styleWarnings = [];
+  const problems = [];
+  for (const [key, value] of Object.entries(canonical)) {
+    if (st?.[key] !== value) problems.push(`${key}: fallback must match the deterministic template`);
+  }
+  for (const issue of violations) {
+    const length = issue.match(/^(\w+): \d+ words, limit is \d+$/);
+    if (length && st?.[length[1]] === canonical[length[1]]) styleWarnings.push(issue);
+    else problems.push(issue);
+  }
+  return { problems, styleWarnings };
+}
+
 async function callModel(facts, feedback) {
   const input = [
     { role: 'system', content: SYSTEM_PROMPT },
@@ -190,12 +212,20 @@ async function callModel(facts, feedback) {
 export async function narrate(facts, templates, { useLlm, auditDir, auditId, context, force = false }) {
   const factsHash = crypto.createHash('sha256').update(JSON.stringify(facts)).digest('hex').slice(0, 16);
   const auditFile = path.join(auditDir, `${auditId}.json`);
+  const templateChecks = checkTemplateStatements(templates, facts);
+  if (templateChecks.problems.length) {
+    throw new Error(`Deterministic statements failed validation: ${templateChecks.problems.join('; ')}`);
+  }
+  if (templateChecks.styleWarnings.length) {
+    log(`statements: deterministic fallback has style-only exceptions: ${templateChecks.styleWarnings.join('; ')}`);
+  }
   const base = {
     id: auditId, context, factsHash,
     llm: { ...LLM },
     systemPrompt: SYSTEM_PROMPT,
     facts,
     templates,
+    templateChecks,
   };
 
   // Same facts, prompt and model as the last record for this id → nothing new to write or to pay for.
@@ -203,7 +233,10 @@ export async function narrate(facts, templates, { useLlm, auditDir, auditId, con
   // `force` rewrites them anyway (for example to test the API key on unchanged data).
   if (!force && prior && prior.factsHash === factsHash && prior.llm && prior.llm.promptVersion === LLM.promptVersion
       && prior.llm.model === LLM.model && prior.llm.reasoningEffort === LLM.reasoningEffort
-      && (prior.published.source === 'llm' || !useLlm)) {
+      && (prior.published.source === 'llm' || !useLlm)
+      && (prior.published.source === 'llm'
+        ? validateStatements(prior.published.statements, facts).length === 0
+        : checkTemplateStatements(prior.published.statements, facts).problems.length === 0)) {
     log('statements: facts unchanged, reusing the audited statements');
     return summary(prior, auditId);
   }

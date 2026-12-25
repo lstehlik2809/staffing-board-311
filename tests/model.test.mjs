@@ -11,7 +11,9 @@ import { erlangC, serviceLevel, agentsOnPhones, rosterFor, capacityCalls } from 
 import { statusVs, outlookBasis, staffingOutlook, evaluateSignals, buildFacts, volumeWindow } from '../src/model/board.js';
 import { templateStatements } from '../src/model/statements.js';
 import { DEFAULTS, PROBS, Q } from '../src/model/config.js';
-import { validateStatements } from '../pipeline/narrate.mjs';
+import { validateStatements, checkTemplateStatements, narrate } from '../pipeline/narrate.mjs';
+import os from 'node:os';
+import path from 'node:path';
 import { cleanTotals } from '../pipeline/analyze.mjs';
 import { assessedBoard } from './fixtures.mjs';
 
@@ -192,11 +194,11 @@ test('statement checks: templates pass; a wrong number, a wrong verdict or a cau
   if (!fs.existsSync(file)) return; // no board yet: nothing to check against
   const board = JSON.parse(fs.readFileSync(file, 'utf8'));
   const facts = board.facts;
-  assert.deepEqual(validateStatements(templateStatements(facts), facts), []);
+  assert.deepEqual(checkTemplateStatements(templateStatements(facts), facts).problems, []);
   // The probes below need every check assessed: on an incomplete day only the template passes.
   const full = assessedBoard(board).facts;
   const good = templateStatements(full);
-  assert.deepEqual(validateStatements(good, full), []);
+  assert.deepEqual(checkTemplateStatements(good, full).problems, []);
   const wrongNumber = { ...good, volume_title: good.volume_title.replace(full.volume.latest_day_calls, '99,999') };
   assert.ok(validateStatements(wrongNumber, full).some((p) => p.includes('99,999')));
   const flipped = full.volume.latest_day_status.startsWith('within') ? 'above the expected range' : 'within the expected range';
@@ -225,7 +227,7 @@ test('statement checks: an empty "no action" headline and a redundant topics tit
   const facts = assessedBoard().facts;
   if (facts.overall !== 'no_rule_triggered' || facts.topics.topics_outside_expected_range !== 0) return;
   const good = templateStatements(facts);
-  assert.deepEqual(validateStatements(good, facts), []);
+  assert.deepEqual(checkTemplateStatements(good, facts).problems, []);
   // verdict only
   const empty = { ...good, headline: 'No action needed. No rule was triggered.' };
   assert.ok(validateStatements(empty, facts).some((p) => p.startsWith('headline: after "No action needed."')));
@@ -264,7 +266,7 @@ test('statement checks: all calls above the range with no topic outside it can s
   const facts = assessedBoard().facts;
   if (facts.topics.topics_outside_expected_range !== 0) return;
   facts.volume.last_7_days_status = 'above the expected range';
-  assert.deepEqual(validateStatements(templateStatements(facts), facts), []);
+  assert.deepEqual(checkTemplateStatements(templateStatements(facts), facts).problems, []);
 });
 
 test('facts and template sentences hold up when the day, the week and the roster are missing', () => {
@@ -307,4 +309,50 @@ test('a known signal survives incomplete coverage and unchecked topics are never
   assert.doesNotMatch(words.topics_title, /All 1 topics are within/);
   assert.match(words.volume_title, /1 of the 1 assessed days/);
   assert.match(words.staffing_title, /Rosters available for 6 of 7 days/);
+});
+
+// The daily refresh can land on roster-surplus days even if the committed board
+// has none. Exercise that branch and a threshold-boundary label independently.
+test('deterministic staffing fallback fits the budget on over-rostered days', () => {
+  const facts = assessedBoard().facts;
+  facts.staffing.days_with_shortfall_risk = 0;
+  facts.staffing.days_at_or_above_threshold_phrase = 'none of the next 7 days';
+  facts.staffing.days_over_rostered = 2;
+  facts.staffing.highest_shortfall_risk = { day: 'Sat 26 Dec', shortfall_risk: 'under 1%' };
+  facts.staffing.days = Array.from({ length: 7 }, (_, i) => ({ day: 'Sat 26 Dec', shortfall_risk: 'under 1%', status: i < 2 ? 'roster very likely too large' : 'roster holds' }));
+  const tpl = templateStatements(facts);
+  assert.match(tpl.staffing_title, /under 1% on Sat 26 Dec/);
+  assert.match(tpl.staffing_title, /none of the next 7 days is at or above 25%/);
+  assert.match(tpl.staffing_title, /2 days very likely over-rostered/);
+  assert.ok(tpl.staffing_title.trim().split(/\s+/).length <= 30, tpl.staffing_title);
+  assert.ok(!validateStatements(tpl, facts).some((p) => p.startsWith('staffing_title:')));
+});
+
+test('long exact topic names make only a style warning on the deterministic fallback', async () => {
+  const facts = assessedBoard().facts;
+  facts.topics.topics_outside_expected_range = 3;
+  const name = 'Very long official topic label whose complete wording must be retained for the factual evidence';
+  facts.topics.outside = ['A', 'B', 'C'].map((suffix) => ({
+    topic: name + ' ' + suffix, status: 'above', last_7_days_calls: '942', expected_range: '553–798',
+  }));
+  const tpl = templateStatements(facts);
+  const checks = checkTemplateStatements(tpl, facts);
+  assert.deepEqual(checks.problems, []);
+  assert.ok(checks.styleWarnings.some((p) => p.startsWith('topics_title:')));
+  assert.ok(validateStatements(tpl, facts).some((p) => p.startsWith('topics_title:') && p.includes('words, limit')));
+  const wrong = { ...tpl, topics_title: tpl.topics_title.replace('942', '999,999') };
+  assert.ok(checkTemplateStatements(wrong, facts).problems.some((p) => p.includes('999,999')));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'staffing-fallback-'));
+  try {
+    const res = await narrate(facts, tpl, { useLlm: false, auditDir: dir, auditId: 'regression', context: {} });
+    assert.equal(res.source, 'template');
+    const audit = JSON.parse(fs.readFileSync(path.join(dir, 'regression.json'), 'utf8'));
+    assert.deepEqual(audit.templateChecks, checks);
+    assert.deepEqual(audit.published.statements, tpl);
+    await assert.rejects(narrate(facts, wrong, { useLlm: false, auditDir: dir, auditId: 'invalid', context: {} }), /failed validation/);
+    // Do not reuse a corrupted prior cache even when its facts hash matches.
+    audit.published.statements = wrong;
+    fs.writeFileSync(path.join(dir, 'regression.json'), JSON.stringify(audit));
+    assert.deepEqual((await narrate(facts, tpl, { useLlm: false, auditDir: dir, auditId: 'regression', context: {} })).statements, tpl);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

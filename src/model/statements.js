@@ -27,13 +27,13 @@ export function staffingTitle(f) {
   const missing = s.days.filter((d) => d.shortfall_risk == null).length;
   if (missing) {
     const assessed = f.outlook_days - missing;
-    return `Rosters available for ${assessed} of ${f.outlook_days} days. Highest shortfall risk ${h.shortfall_risk} on ${h.day}. ${s.days_with_shortfall_risk} at or above the ${s.action_threshold} threshold, ${s.days_over_rostered} over-rostered.`;
+    return `Rosters available for ${assessed} of ${f.outlook_days} days; highest shortfall risk ${h.shortfall_risk} on ${h.day}; ${s.days_at_or_above_threshold_phrase} at or above ${s.action_threshold}${s.days_over_rostered ? `; ${s.days_over_rostered} very likely over-rostered` : ''}.`;
   }
   if (s.days_with_shortfall_risk > 0) {
     return `Shortfall risk reaches ${h.shortfall_risk} on ${h.day}: ${s.days_at_or_above_threshold_phrase} ${plural(s.days_with_shortfall_risk, 'is', 'are')} at or above the ${s.action_threshold} action threshold.`;
   }
   if (s.days_over_rostered > 0) {
-    return `Shortfall risk peaks at ${h.shortfall_risk} on ${h.day}, so ${s.days_at_or_above_threshold_phrase} is at or above the ${s.action_threshold} action threshold; the roster is very likely too large on ${s.days_over_rostered} of them.`;
+    return `Shortfall risk peaks at ${h.shortfall_risk} on ${h.day}; ${s.days_at_or_above_threshold_phrase} is at or above ${s.action_threshold}; ${s.days_over_rostered} ${plural(s.days_over_rostered, 'day', 'days')} very likely over-rostered.`;
   }
   return `The roster holds: shortfall risk peaks at ${h.shortfall_risk} on ${h.day}, and ${s.days_at_or_above_threshold_phrase} is at or above the ${s.action_threshold} action threshold.`;
 }
