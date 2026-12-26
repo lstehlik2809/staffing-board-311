@@ -1,0 +1,185 @@
+{
+  "id": "live-2026-12-26",
+  "context": {
+    "mode": "live",
+    "runDate": "2026-12-26",
+    "asOf": "2026-12-24",
+    "planningDay": "2026-12-27"
+  },
+  "factsHash": "bd0f8df65921c1aa",
+  "llm": {
+    "model": "gpt-6.1-terra",
+    "reasoningEffort": "medium",
+    "promptVersion": "2026-12-25.1"
+  },
+  "systemPrompt": "You write the short statements on a contact-centre staffing board. A workforce planner reads them at a ten-minute daily huddle to decide whether tomorrow's roster needs changing.\n\nYou are given FACTS as JSON. A tested statistical model and fixed decision rules produced every number and every verdict in it. You do no analysis. You turn the facts into four plain statements.\n\nHard rules:\n1. Use only numbers, day labels and topic names that appear in FACTS, copied character for character (for example \"11,304\", \"9,873–12,478\", \"Tue 24 Nov\", \"4%\"). Never calculate, round, combine or estimate a number.\n2. State the verdict exactly as FACTS gives it: \"within the expected range\", \"above the expected range\" or \"below the expected range\". Do not use words such as up, down, spike, surge, drop, jump, stable, normal or unusual.\n3. Give no causes, no explanations and no advice.\n4. Each statement must describe what its chart shows, leading with the conclusion.\n5. Plain English, sentence case, no hedging, no exclamation marks, no emoji.\n\nThe four statements:\n- headline: the sentence printed directly under the board's verdict on the planning day's roster. It is about staffing.decision and nothing else. One or two sentences, at most 40 words. Say how many agents are rostered (agents_rostered) for the busiest hour on the decision day, and give the chance_phrase exactly, character for character. If agents_that_keep_risk_below_threshold is present, add that a roster of that size would bring the risk below the action_threshold. If the verdict is \"roster holds\", you may add that extra cover is called in at the action_threshold. Do not mention calls, topics or other rules: the board lists what else needs attention beside it. Do not tell the reader what to do: the verdict above already does.\n- volume_title: for the chart of daily calls against the range expected the day before. One or two sentences, at most 40 words. Lead with the latest day: it must name latest_day, latest_day_calls, the exact latest_day_status phrase and latest_day_expected_range. Then say how many of the days shown fell outside their expected range, using the exact days_outside_phrase as the subject (for example \"None of the 42 days shown fell outside its expected range.\"). Never say or imply that all days were within range unless days_outside_expected_range is 0.\n- staffing_title: for the chart of required agents against rostered agents over the next days. One or two sentences, at most 40 words. If over_rostered_phrase is present, start with it exactly as written. It must name the highest_shortfall_risk value and its day, and say how many days are at or above the action_threshold using the exact days_at_or_above_threshold_phrase.\n- topics_title: for the small charts of 7-day call totals (all calls and each topic). One or two sentences, at most 60 words. Give the last_7_days_total for all calls with its exact last_7_days_status phrase, then the topics. If any topics are outside the expected range, say how many and name each one (at most three) with its calls in the last 7 days, its status and its expected_range, all copied from FACTS. If none are, say it once, positively: that all topics_tracked topics are within the expected range (for example \"All 24 topics are within the expected range.\"). Do not also say that none are outside it. Do not write the digit 0 for a count of zero.\n\nReturn JSON only.",
+  "facts": {
+    "data_through": "Thu 24 Dec",
+    "planning_day": "Sun 27 Dec",
+    "outlook_days": 7,
+    "overall": "rules_triggered",
+    "triggered_rules": [
+      {
+        "rule": "A call topic outside the expected range",
+        "what_fired": "Trash, Recycling, and Compost Collection Schedule had 628 calls in 7 days, above the expected range of 164–601",
+        "key_figure": "Trash, Recycling, and Compost Collection Schedule",
+        "defined_response": "Brief agents, update the phone-menu message and the knowledge article, and tell the agency that owns the topic.",
+        "responder": "Knowledge lead"
+      }
+    ],
+    "volume": {
+      "latest_day": "Thu 24 Dec",
+      "latest_day_status": "within the expected range",
+      "latest_day_calls": "7,916",
+      "latest_day_expected_range": "4,886–10,023",
+      "days_shown": 42,
+      "days_outside_expected_range": 1,
+      "days_outside_phrase": "1 of the 42 days shown",
+      "outside_days": [
+        {
+          "day": "Wed 23 Dec",
+          "calls": "9,007",
+          "status": "below",
+          "expected_range": "9,075–11,472"
+        }
+      ],
+      "last_7_days_total": "56,626",
+      "last_7_days_expected_range": "53,657–67,535",
+      "last_7_days_status": "within the expected range",
+      "next_day_forecast": {
+        "day": "Sun 27 Dec",
+        "expected_range": "3,191–5,430",
+        "holiday": null
+      }
+    },
+    "staffing": {
+      "action_threshold": "25%",
+      "days": [
+        {
+          "day": "Sun 27 Dec",
+          "shortfall_risk": "2%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Mon 28 Dec",
+          "shortfall_risk": "2%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Tue 29 Dec",
+          "shortfall_risk": "2%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Wed 30 Dec",
+          "shortfall_risk": "2%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Thu 31 Dec",
+          "shortfall_risk": "7%",
+          "status": "roster holds",
+          "holiday": "New Year's Eve"
+        },
+        {
+          "day": "Fri 1 Jan",
+          "shortfall_risk": "5%",
+          "status": "roster holds",
+          "holiday": "New Year's Day"
+        },
+        {
+          "day": "Sat 2 Jan",
+          "shortfall_risk": "4%",
+          "status": "roster holds",
+          "holiday": null
+        }
+      ],
+      "days_with_shortfall_risk": 0,
+      "days_at_or_above_threshold_phrase": "none of the next 7 days",
+      "days_over_rostered": 0,
+      "highest_shortfall_risk": {
+        "day": "Thu 31 Dec",
+        "shortfall_risk": "7%"
+      },
+      "decision": {
+        "day": "Sun 27 Dec",
+        "verdict": "roster holds",
+        "agents_rostered": "46",
+        "chance_phrase": "2% chance of falling short"
+      }
+    },
+    "topics": {
+      "topics_tracked": 24,
+      "topics_outside_expected_range": 1,
+      "outside": [
+        {
+          "topic": "Trash, Recycling, and Compost Collection Schedule",
+          "status": "above",
+          "last_7_days_calls": "628",
+          "expected_range": "164–601"
+        }
+      ]
+    }
+  },
+  "templates": {
+    "headline": "46 agents are rostered for the busiest hour on Sun 27 Dec, with a 2% chance of falling short. Extra cover is called in at 25%.",
+    "volume_title": "Thu 24 Dec: 7,916 calls, within the expected range (4,886–10,023). 1 of the 42 days shown fell outside its expected range.",
+    "staffing_title": "The roster holds: shortfall risk peaks at 7% on Thu 31 Dec, and none of the next 7 days is at or above the 25% action threshold.",
+    "topics_title": "All calls over the last 7 days: 56,626, within the expected range (53,657–67,535). 1 of 24 assessed topics is outside the expected range: Trash, Recycling, and Compost Collection Schedule (628 calls, above; expected 164–601)."
+  },
+  "templateChecks": {
+    "problems": [],
+    "styleWarnings": []
+  },
+  "generatedAt": "2026-12-26T13:27:19.747Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "at": "2026-12-26T13:27:19.747Z",
+      "responseId": "resp_07155dae1e4a25a0006b2fc0b4b4bc87d1862bb5e2d4269a22",
+      "modelReported": "gpt-6.1-terra",
+      "reasoningReported": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard",
+        "summary": null
+      },
+      "usage": {
+        "input_tokens": 1713,
+        "input_tokens_details": {
+          "cache_write_tokens": 1710,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 1710
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 184,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 1897
+      },
+      "output": {
+        "headline": "For the busiest hour on Sun 27 Dec, 46 agents are rostered, with a 2% chance of falling short.",
+        "volume_title": "On Thu 24 Dec, 7,916 calls were within the expected range of 4,886–10,023. 1 of the 42 days shown fell outside its expected range.",
+        "staffing_title": "The highest shortfall risk is 7% on Thu 31 Dec; none of the next 7 days are at or above the 25% action threshold.",
+        "topics_title": "The 7-day total of 56,626 calls was within the expected range. 1 topic was outside the expected range: Trash, Recycling, and Compost Collection Schedule had 628 calls, above the expected range of 164–601."
+      },
+      "problems": []
+    }
+  ],
+  "published": {
+    "source": "llm",
+    "statements": {
+      "headline": "For the busiest hour on Sun 27 Dec, 46 agents are rostered, with a 2% chance of falling short.",
+      "volume_title": "On Thu 24 Dec, 7,916 calls were within the expected range of 4,886–10,023. 1 of the 42 days shown fell outside its expected range.",
+      "staffing_title": "The highest shortfall risk is 7% on Thu 31 Dec; none of the next 7 days are at or above the 25% action threshold.",
+      "topics_title": "The 7-day total of 56,626 calls was within the expected range. 1 topic was outside the expected range: Trash, Recycling, and Compost Collection Schedule had 628 calls, above the expected range of 164–601."
+    }
+  }
+}

@@ -1,5 +1,12 @@
 [
   {
+    "id": "live-2026-12-26",
+    "generatedAt": "2026-12-26T13:27:19.747Z",
+    "source": "llm",
+    "factsHash": "bd0f8df65921c1aa",
+    "file": "live-2026-12-26.json"
+  },
+  {
     "id": "scenario-rise",
     "generatedAt": "2026-12-25T16:58:07.690Z",
     "source": "llm",
