@@ -1,0 +1,185 @@
+{
+  "id": "live-2027-01-01",
+  "context": {
+    "mode": "live",
+    "runDate": "2027-01-01",
+    "asOf": "2026-12-30",
+    "planningDay": "2027-01-02"
+  },
+  "factsHash": "d1c865d04e6033c1",
+  "llm": {
+    "model": "gpt-6.1-terra",
+    "reasoningEffort": "medium",
+    "promptVersion": "2026-12-25.1"
+  },
+  "systemPrompt": "You write the short statements on a contact-centre staffing board. A workforce planner reads them at a ten-minute daily huddle to decide whether tomorrow's roster needs changing.\n\nYou are given FACTS as JSON. A tested statistical model and fixed decision rules produced every number and every verdict in it. You do no analysis. You turn the facts into four plain statements.\n\nHard rules:\n1. Use only numbers, day labels and topic names that appear in FACTS, copied character for character (for example \"11,304\", \"9,873–12,478\", \"Tue 24 Nov\", \"4%\"). Never calculate, round, combine or estimate a number.\n2. State the verdict exactly as FACTS gives it: \"within the expected range\", \"above the expected range\" or \"below the expected range\". Do not use words such as up, down, spike, surge, drop, jump, stable, normal or unusual.\n3. Give no causes, no explanations and no advice.\n4. Each statement must describe what its chart shows, leading with the conclusion.\n5. Plain English, sentence case, no hedging, no exclamation marks, no emoji.\n\nThe four statements:\n- headline: the sentence printed directly under the board's verdict on the planning day's roster. It is about staffing.decision and nothing else. One or two sentences, at most 40 words. Say how many agents are rostered (agents_rostered) for the busiest hour on the decision day, and give the chance_phrase exactly, character for character. If agents_that_keep_risk_below_threshold is present, add that a roster of that size would bring the risk below the action_threshold. If the verdict is \"roster holds\", you may add that extra cover is called in at the action_threshold. Do not mention calls, topics or other rules: the board lists what else needs attention beside it. Do not tell the reader what to do: the verdict above already does.\n- volume_title: for the chart of daily calls against the range expected the day before. One or two sentences, at most 40 words. Lead with the latest day: it must name latest_day, latest_day_calls, the exact latest_day_status phrase and latest_day_expected_range. Then say how many of the days shown fell outside their expected range, using the exact days_outside_phrase as the subject (for example \"None of the 42 days shown fell outside its expected range.\"). Never say or imply that all days were within range unless days_outside_expected_range is 0.\n- staffing_title: for the chart of required agents against rostered agents over the next days. One or two sentences, at most 40 words. If over_rostered_phrase is present, start with it exactly as written. It must name the highest_shortfall_risk value and its day, and say how many days are at or above the action_threshold using the exact days_at_or_above_threshold_phrase.\n- topics_title: for the small charts of 7-day call totals (all calls and each topic). One or two sentences, at most 60 words. Give the last_7_days_total for all calls with its exact last_7_days_status phrase, then the topics. If any topics are outside the expected range, say how many and name each one (at most three) with its calls in the last 7 days, its status and its expected_range, all copied from FACTS. If none are, say it once, positively: that all topics_tracked topics are within the expected range (for example \"All 24 topics are within the expected range.\"). Do not also say that none are outside it. Do not write the digit 0 for a count of zero.\n\nReturn JSON only.",
+  "facts": {
+    "data_through": "Wed 30 Dec",
+    "planning_day": "Sat 2 Jan",
+    "outlook_days": 7,
+    "overall": "rules_triggered",
+    "triggered_rules": [
+      {
+        "rule": "A call topic outside the expected range",
+        "what_fired": "Towed Vehicle had 817 calls in 7 days, below the expected range of 864–2,008",
+        "key_figure": "Towed Vehicle",
+        "defined_response": "Brief agents, update the phone-menu message and the knowledge article, and tell the agency that owns the topic.",
+        "responder": "Knowledge lead"
+      }
+    ],
+    "volume": {
+      "latest_day": "Wed 30 Dec",
+      "latest_day_status": "within the expected range",
+      "latest_day_calls": "10,273",
+      "latest_day_expected_range": "9,326–11,815",
+      "days_shown": 42,
+      "days_outside_expected_range": 1,
+      "days_outside_phrase": "1 of the 42 days shown",
+      "outside_days": [
+        {
+          "day": "Wed 23 Dec",
+          "calls": "9,007",
+          "status": "below",
+          "expected_range": "9,075–11,472"
+        }
+      ],
+      "last_7_days_total": "54,131",
+      "last_7_days_expected_range": "43,978–58,270",
+      "last_7_days_status": "within the expected range",
+      "next_day_forecast": {
+        "day": "Sat 2 Jan",
+        "expected_range": "3,555–5,983",
+        "holiday": null
+      }
+    },
+    "staffing": {
+      "action_threshold": "25%",
+      "days": [
+        {
+          "day": "Sat 2 Jan",
+          "shortfall_risk": "5%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Sun 3 Jan",
+          "shortfall_risk": "5%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Mon 4 Jan",
+          "shortfall_risk": "4%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Tue 5 Jan",
+          "shortfall_risk": "7%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Wed 6 Jan",
+          "shortfall_risk": "12%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Thu 7 Jan",
+          "shortfall_risk": "9%",
+          "status": "roster holds",
+          "holiday": null
+        },
+        {
+          "day": "Fri 8 Jan",
+          "shortfall_risk": "8%",
+          "status": "roster holds",
+          "holiday": null
+        }
+      ],
+      "days_with_shortfall_risk": 0,
+      "days_at_or_above_threshold_phrase": "none of the next 7 days",
+      "days_over_rostered": 0,
+      "highest_shortfall_risk": {
+        "day": "Wed 6 Jan",
+        "shortfall_risk": "12%"
+      },
+      "decision": {
+        "day": "Sat 2 Jan",
+        "verdict": "roster holds",
+        "agents_rostered": "55",
+        "chance_phrase": "5% chance of falling short"
+      }
+    },
+    "topics": {
+      "topics_tracked": 24,
+      "topics_outside_expected_range": 1,
+      "outside": [
+        {
+          "topic": "Towed Vehicle",
+          "status": "below",
+          "last_7_days_calls": "817",
+          "expected_range": "864–2,008"
+        }
+      ]
+    }
+  },
+  "templates": {
+    "headline": "55 agents are rostered for the busiest hour on Sat 2 Jan, with a 5% chance of falling short. Extra cover is called in at 25%.",
+    "volume_title": "Wed 30 Dec: 10,273 calls, within the expected range (9,326–11,815). 1 of the 42 days shown fell outside its expected range.",
+    "staffing_title": "The roster holds: shortfall risk peaks at 12% on Wed 6 Jan, and none of the next 7 days is at or above the 25% action threshold.",
+    "topics_title": "All calls over the last 7 days: 54,131, within the expected range (43,978–58,270). 1 of 24 assessed topics is outside the expected range: Towed Vehicle (817 calls, below; expected 864–2,008)."
+  },
+  "templateChecks": {
+    "problems": [],
+    "styleWarnings": []
+  },
+  "generatedAt": "2027-01-01T15:09:25.780Z",
+  "attempts": [
+    {
+      "attempt": 1,
+      "at": "2027-01-01T15:09:25.780Z",
+      "responseId": "resp_00a0be692d8f3a52006b37c1a0d33087d0a0ce683e03d55d4e",
+      "modelReported": "gpt-6.1-terra",
+      "reasoningReported": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard",
+        "summary": null
+      },
+      "usage": {
+        "input_tokens": 1696,
+        "input_tokens_details": {
+          "cache_write_tokens": 1693,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 1693
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 358,
+        "output_tokens_details": {
+          "reasoning_tokens": 178
+        },
+        "total_tokens": 2054
+      },
+      "output": {
+        "headline": "55 agents are rostered for the busiest hour on Sat 2 Jan, with a 5% chance of falling short.",
+        "volume_title": "Wed 30 Dec had 10,273 calls, within the expected range of 9,326–11,815. 1 of the 42 days shown fell outside its expected range.",
+        "staffing_title": "The highest shortfall risk is 12% on Wed 6 Jan; none of the next 7 days are at or above the 25% action threshold.",
+        "topics_title": "The last 7 days had 54,131 calls, within the expected range. 1 topic is outside the expected range: Towed Vehicle had 817 calls, below the expected range of 864–2,008."
+      },
+      "problems": []
+    }
+  ],
+  "published": {
+    "source": "llm",
+    "statements": {
+      "headline": "55 agents are rostered for the busiest hour on Sat 2 Jan, with a 5% chance of falling short.",
+      "volume_title": "Wed 30 Dec had 10,273 calls, within the expected range of 9,326–11,815. 1 of the 42 days shown fell outside its expected range.",
+      "staffing_title": "The highest shortfall risk is 12% on Wed 6 Jan; none of the next 7 days are at or above the 25% action threshold.",
+      "topics_title": "The last 7 days had 54,131 calls, within the expected range. 1 topic is outside the expected range: Towed Vehicle had 817 calls, below the expected range of 864–2,008."
+    }
+  }
+}
